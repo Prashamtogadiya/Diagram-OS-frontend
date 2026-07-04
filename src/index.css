@@ -1,0 +1,119 @@
+/**
+ * DiagramOS design system — Tailwind v4 CSS-first configuration.
+ * Token names follow the shadcn/ui convention so every UI component
+ * maps 1:1 to `bg-background`, `text-foreground`, etc.
+ */
+@import 'tailwindcss';
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  --background: oklch(0.985 0.002 247);
+  --foreground: oklch(0.19 0.015 260);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.19 0.015 260);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.19 0.015 260);
+  --primary: oklch(0.55 0.22 264);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.955 0.005 247);
+  --secondary-foreground: oklch(0.25 0.02 260);
+  --muted: oklch(0.955 0.005 247);
+  --muted-foreground: oklch(0.51 0.015 257);
+  --accent: oklch(0.94 0.01 255);
+  --accent-foreground: oklch(0.22 0.02 260);
+  --destructive: oklch(0.6 0.22 25);
+  --destructive-foreground: oklch(0.985 0 0);
+  --border: oklch(0.91 0.006 255);
+  --input: oklch(0.91 0.006 255);
+  --ring: oklch(0.55 0.22 264);
+  --radius: 0.625rem;
+
+  --canvas: oklch(0.975 0.003 247);
+  --canvas-grid: oklch(0.9 0.006 255);
+}
+
+.dark {
+  --background: oklch(0.16 0.012 262);
+  --foreground: oklch(0.93 0.006 255);
+  --card: oklch(0.2 0.014 262);
+  --card-foreground: oklch(0.93 0.006 255);
+  --popover: oklch(0.2 0.014 262);
+  --popover-foreground: oklch(0.93 0.006 255);
+  --primary: oklch(0.62 0.2 264);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.24 0.014 262);
+  --secondary-foreground: oklch(0.93 0.006 255);
+  --muted: oklch(0.24 0.014 262);
+  --muted-foreground: oklch(0.64 0.012 257);
+  --accent: oklch(0.27 0.016 262);
+  --accent-foreground: oklch(0.93 0.006 255);
+  --destructive: oklch(0.65 0.2 25);
+  --destructive-foreground: oklch(0.985 0 0);
+  --border: oklch(0.28 0.014 262);
+  --input: oklch(0.28 0.014 262);
+  --ring: oklch(0.62 0.2 264);
+
+  --canvas: oklch(0.14 0.01 262);
+  --canvas-grid: oklch(0.24 0.012 262);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-canvas: var(--canvas);
+  --color-canvas-grid: var(--canvas-grid);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+}
+
+@layer base {
+  * {
+    border-color: var(--color-border);
+  }
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+  }
+  ::selection {
+    @apply bg-primary/20;
+  }
+}
+
+/* Glass panel used by floating toolbars / docks */
+@utility glass {
+  background: color-mix(in oklab, var(--color-card) 78%, transparent);
+  backdrop-filter: blur(14px) saturate(1.4);
+  border: 1px solid color-mix(in oklab, var(--color-border) 70%, transparent);
+  box-shadow:
+    0 8px 30px -12px rgb(0 0 0 / 0.25),
+    0 2px 8px -4px rgb(0 0 0 / 0.12);
+}
+
+/* Thin scrollbars for panels */
+@utility scrollbar-thin {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklab, var(--color-muted-foreground) 30%, transparent) transparent;
+}

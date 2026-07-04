@@ -1,0 +1,215 @@
+/**
+ * Renders a single canvas element as Konva nodes. Memoized — an element
+ * only re-renders when its own object reference changes, which is what
+ * keeps large boards fast.
+ */
+import { memo } from 'react';
+import { Rect, Ellipse, Line, Arrow, Text, Group, Image as KonvaImage } from 'react-konva';
+import type Konva from 'konva';
+import type { KonvaEventObject } from 'konva/lib/Node';
+import { libraryItem } from '@/constants/library';
+import { useImage } from './useImage';
+import type { CanvasElement } from '@/types/element';
+
+export interface ElementHandlers {
+  onPointerDown: (el: CanvasElement, e: KonvaEventObject<PointerEvent>) => void;
+  onDblClick: (el: CanvasElement) => void;
+  onDragStart: (el: CanvasElement) => void;
+  onDragMove: (el: CanvasElement, node: Konva.Node) => void;
+  onDragEnd: (el: CanvasElement, node: Konva.Node) => void;
+}
+
+interface Props {
+  element: CanvasElement;
+  draggable: boolean;
+  handlers: ElementHandlers;
+}
+
+const dashFor = (style: CanvasElement['style']): number[] | undefined =>
+  style.strokeStyle === 'dashed' ? [10, 6] : style.strokeStyle === 'dotted' ? [2, 5] : undefined;
+
+/** Konva props shared by every element type. */
+const commonProps = (el: CanvasElement, draggable: boolean, handlers: ElementHandlers) => ({
+  id: el.id,
+  x: el.x,
+  y: el.y,
+  rotation: el.rotation,
+  opacity: el.opacity,
+  draggable: draggable && !el.locked,
+  perfectDrawEnabled: false,
+  onPointerDown: (e: KonvaEventObject<PointerEvent>) => handlers.onPointerDown(el, e),
+  onDblClick: () => handlers.onDblClick(el),
+  onDblTap: () => handlers.onDblClick(el),
+  onDragStart: () => handlers.onDragStart(el),
+  onDragMove: (e: KonvaEventObject<DragEvent>) => handlers.onDragMove(el, e.target),
+  onDragEnd: (e: KonvaEventObject<DragEvent>) => handlers.onDragEnd(el, e.target),
+});
+
+const ImageElement = ({ element, draggable, handlers }: Props) => {
+  const image = useImage(element.data.src);
+  return (
+    <KonvaImage
+      {...commonProps(element, draggable, handlers)}
+      image={image ?? undefined}
+      width={element.width}
+      height={element.height}
+      cornerRadius={element.style.cornerRadius}
+      stroke={image ? undefined : '#94a3b8'}
+      dash={image ? undefined : [6, 4]}
+    />
+  );
+};
+
+const ROW_HEIGHT = 26;
+const TABLE_HEADER = 32;
+
+function ElementRendererInner({ element: el, draggable, handlers }: Props) {
+  const { style } = el;
+  const common = commonProps(el, draggable, handlers);
+  const stroke = style.stroke;
+  const fill = style.fill === 'transparent' ? undefined : style.fill;
+  const dash = dashFor(style);
+
+  switch (el.type) {
+    case 'rect':
+      return (
+        <Rect {...common} width={el.width} height={el.height} stroke={stroke} fill={fill}
+          strokeWidth={style.strokeWidth} dash={dash} cornerRadius={style.cornerRadius} />
+      );
+
+    case 'ellipse':
+      return (
+        <Ellipse {...common} offsetX={-el.width / 2} offsetY={-el.height / 2}
+          radiusX={Math.abs(el.width / 2)} radiusY={Math.abs(el.height / 2)}
+          stroke={stroke} fill={fill} strokeWidth={style.strokeWidth} dash={dash} />
+      );
+
+    case 'diamond':
+      return (
+        <Line {...common} closed stroke={stroke} fill={fill} strokeWidth={style.strokeWidth} dash={dash}
+          points={[el.width / 2, 0, el.width, el.height / 2, el.width / 2, el.height, 0, el.height / 2]} />
+      );
+
+    case 'triangle':
+      return (
+        <Line {...common} closed stroke={stroke} fill={fill} strokeWidth={style.strokeWidth} dash={dash}
+          points={[el.width / 2, 0, el.width, el.height, 0, el.height]} />
+      );
+
+    case 'line':
+      return (
+        <Line {...common} points={el.data.points ?? []} stroke={stroke}
+          strokeWidth={style.strokeWidth} dash={dash} hitStrokeWidth={12} lineCap="round" />
+      );
+
+    case 'arrow':
+      return (
+        <Arrow {...common} points={el.data.points ?? []} stroke={stroke} fill={stroke}
+          strokeWidth={style.strokeWidth} dash={dash} hitStrokeWidth={12}
+          pointerLength={10} pointerWidth={10} lineCap="round" />
+      );
+
+    case 'draw':
+      return (
+        <Line {...common} points={el.data.points ?? []} stroke={stroke}
+          strokeWidth={style.strokeWidth} lineCap="round" lineJoin="round"
+          tension={0.4} hitStrokeWidth={12} globalCompositeOperation="source-over" />
+      );
+
+    case 'text':
+      return (
+        <Text {...common} text={el.data.text || 'Text'} fontSize={style.fontSize}
+          fontFamily="Inter" fill={stroke === 'transparent' ? '#64748b' : stroke}
+          width={Math.max(el.width, 40)} />
+      );
+
+    case 'sticky':
+      return (
+        <Group {...common}>
+          <Rect width={el.width} height={el.height} fill={style.fill} cornerRadius={6}
+            shadowColor="black" shadowBlur={12} shadowOpacity={0.18} shadowOffsetY={4} />
+          <Text text={el.data.text || 'Double-click to edit'} fontSize={style.fontSize}
+            fontFamily="Inter" fill="#1e293b" width={el.width - 20} height={el.height - 20}
+            x={10} y={10} wrap="word" />
+        </Group>
+      );
+
+    case 'frame':
+      return (
+        <Group {...common}>
+          <Text text={el.data.label ?? 'Frame'} fontSize={12} fontFamily="Inter"
+            fill="#94a3b8" y={-20} />
+          <Rect width={el.width} height={el.height} stroke={stroke}
+            strokeWidth={style.strokeWidth} cornerRadius={style.cornerRadius}
+            fill={fill ?? 'rgba(148,163,184,0.04)'} />
+        </Group>
+      );
+
+    case 'image':
+      return <ImageElement element={el} draggable={draggable} handlers={handlers} />;
+
+    case 'code':
+      return (
+        <Group {...common}>
+          <Rect width={el.width} height={el.height} fill="#0f172a" cornerRadius={10}
+            stroke={stroke} strokeWidth={1} shadowColor="black" shadowBlur={16}
+            shadowOpacity={0.25} shadowOffsetY={6} />
+          <Rect width={el.width} height={30} fill="#1e293b" cornerRadius={[10, 10, 0, 0]} />
+          {[0, 1, 2].map((i) => (
+            <Ellipse key={i} x={16 + i * 16} y={15} radiusX={4.5} radiusY={4.5}
+              fill={['#f87171', '#fbbf24', '#34d399'][i]} />
+          ))}
+          <Text text={el.data.language ?? 'code'} fontSize={11} fontFamily="JetBrains Mono"
+            fill="#94a3b8" x={el.width - 80} y={10} width={70} align="right" />
+          <Text text={el.data.text ?? ''} fontSize={style.fontSize} fontFamily="JetBrains Mono"
+            fill="#e2e8f0" x={14} y={42} width={el.width - 28} height={el.height - 54}
+            wrap="none" lineHeight={1.5} />
+        </Group>
+      );
+
+    case 'node': {
+      const item = libraryItem(el.data.iconKey ?? '');
+      const color = item?.color ?? stroke;
+      return (
+        <Group {...common}>
+          <Rect width={el.width} height={el.height} fill={fill ?? `${color}14`} stroke={color}
+            strokeWidth={style.strokeWidth} cornerRadius={12}
+            shadowColor={color} shadowBlur={10} shadowOpacity={0.15} />
+          <Text text={item?.badge ?? '?'} fontSize={20} fontFamily="JetBrains Mono"
+            fontStyle="bold" fill={color} width={el.width} align="center" y={el.height / 2 - 24} />
+          <Text text={el.data.label ?? item?.label ?? ''} fontSize={12} fontFamily="Inter"
+            fill={color} width={el.width} align="center" y={el.height / 2 + 6} />
+        </Group>
+      );
+    }
+
+    case 'table': {
+      const columns = el.data.columns ?? [];
+      const height = TABLE_HEADER + columns.length * ROW_HEIGHT;
+      return (
+        <Group {...common}>
+          <Rect width={el.width} height={height} fill="#faf9ff" stroke={stroke}
+            strokeWidth={1.5} cornerRadius={10} shadowColor="black" shadowBlur={14}
+            shadowOpacity={0.12} shadowOffsetY={4} />
+          <Rect width={el.width} height={TABLE_HEADER} fill={stroke} cornerRadius={[10, 10, 0, 0]} />
+          <Text text={el.data.tableName ?? 'table'} fontSize={13} fontFamily="JetBrains Mono"
+            fontStyle="bold" fill="white" x={12} y={9} />
+          {columns.map((col, i) => (
+            <Group key={col.name + i} y={TABLE_HEADER + i * ROW_HEIGHT}>
+              {i > 0 && <Line points={[0, 0, el.width, 0]} stroke="#e2e8f0" strokeWidth={1} />}
+              <Text text={`${col.isPrimary ? '🔑 ' : col.isForeign ? '🔗 ' : ''}${col.name}`}
+                fontSize={12} fontFamily="JetBrains Mono" fill="#334155" x={12} y={7} />
+              <Text text={col.type + (col.isIndexed && !col.isPrimary ? ' •idx' : '')} fontSize={11}
+                fontFamily="JetBrains Mono" fill="#94a3b8" x={el.width - 110} y={8} width={100} align="right" />
+            </Group>
+          ))}
+        </Group>
+      );
+    }
+
+    case 'connector':
+      return null; // rendered by ConnectorRenderer (needs endpoint lookup)
+  }
+}
+
+export const ElementRenderer = memo(ElementRendererInner);

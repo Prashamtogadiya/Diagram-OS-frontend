@@ -1,0 +1,147 @@
+/**
+ * Board card in the dashboard grid: preview strip, metadata, star
+ * toggle and a management menu (rename, duplicate, archive, delete…).
+ */
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { motion } from 'framer-motion';
+import {
+  Archive, ArchiveRestore, Copy, MoreHorizontal, Pencil, Star, Trash2, LayoutTemplate,
+} from 'lucide-react';
+import { toast } from 'sonner';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import {
+  Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle,
+} from '@/components/ui/dialog';
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { Input } from '@/components/ui/input';
+import { cn } from '@/lib/utils';
+import { apiErrorMessage } from '@/services/api/client';
+import { boardsApi } from '@/services/api/boards.api';
+import type { Board } from '@/types/api';
+
+const GRADIENTS = [
+  'from-indigo-500/70 to-sky-400/70',
+  'from-emerald-500/70 to-teal-400/70',
+  'from-amber-500/70 to-orange-400/70',
+  'from-rose-500/70 to-pink-400/70',
+  'from-violet-500/70 to-purple-400/70',
+];
+
+const gradientFor = (id: string): string => {
+  let hash = 0;
+  for (const ch of id) hash = (hash * 31 + ch.charCodeAt(0)) | 0;
+  return GRADIENTS[Math.abs(hash) % GRADIENTS.length];
+};
+
+export function BoardCard({ board }: { board: Board }) {
+  const queryClient = useQueryClient();
+  const [renameOpen, setRenameOpen] = useState(false);
+  const [name, setName] = useState(board.name);
+
+  const invalidate = (): void => {
+    void queryClient.invalidateQueries({ queryKey: ['boards'] });
+  };
+  const onError = (err: unknown): void => {
+    toast.error(apiErrorMessage(err));
+  };
+
+  const star = useMutation({ mutationFn: () => boardsApi.star(board.id), onSuccess: invalidate, onError });
+  const duplicate = useMutation({
+    mutationFn: () => boardsApi.duplicate(board.id),
+    onSuccess: () => { invalidate(); toast.success('Board duplicated'); },
+    onError,
+  });
+  const archive = useMutation({
+    mutationFn: () => boardsApi.archive(board.id, !board.isArchived),
+    onSuccess: invalidate,
+    onError,
+  });
+  const remove = useMutation({
+    mutationFn: () => boardsApi.remove(board.id),
+    onSuccess: () => { invalidate(); toast.success('Board deleted'); },
+    onError,
+  });
+  const rename = useMutation({
+    mutationFn: () => boardsApi.update(board.id, { name: name.trim() }),
+    onSuccess: () => { invalidate(); setRenameOpen(false); },
+    onError,
+  });
+  const saveTemplate = useMutation({
+    mutationFn: () => boardsApi.saveAsTemplate({ boardId: board.id, name: board.name }),
+    onSuccess: () => toast.success('Saved as template'),
+    onError,
+  });
+
+  return (
+    <motion.div layout initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
+      className="group relative overflow-hidden rounded-xl border bg-card shadow-sm transition-shadow hover:shadow-lg">
+      <Link to={`/board/${board.id}`} className="block">
+        <div className={cn('h-28 bg-gradient-to-br', gradientFor(board.id))} />
+        <div className="space-y-1.5 p-4">
+          <div className="flex items-center gap-2">
+            <h3 className="flex-1 truncate text-sm font-semibold">{board.name}</h3>
+            {board.isArchived && <Badge variant="secondary">Archived</Badge>}
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Edited {new Date(board.updatedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
+            {board.folder && ` · ${board.folder}`}
+          </p>
+          {board.tags.length > 0 && (
+            <div className="flex flex-wrap gap-1">
+              {board.tags.slice(0, 3).map((tag) => (
+                <Badge key={tag} variant="outline" className="text-[10px]">{tag}</Badge>
+              ))}
+            </div>
+          )}
+        </div>
+      </Link>
+
+      <div className="absolute right-2 top-2 flex gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+        <Button variant="secondary" size="icon-sm" aria-label="Star board"
+          className={cn('backdrop-blur', board.isStarred && 'opacity-100')}
+          onClick={() => star.mutate()}>
+          <Star className={cn(board.isStarred && 'fill-amber-400 text-amber-400')} />
+        </Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="secondary" size="icon-sm" aria-label="Board menu" className="backdrop-blur">
+              <MoreHorizontal />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onClick={() => setRenameOpen(true)}><Pencil /> Rename</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => duplicate.mutate()}><Copy /> Duplicate</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => saveTemplate.mutate()}><LayoutTemplate /> Save as template</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => archive.mutate()}>
+              {board.isArchived ? <><ArchiveRestore /> Restore</> : <><Archive /> Archive</>}
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => remove.mutate()}>
+              <Trash2 /> Delete
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+
+      {board.isStarred && (
+        <Star className="absolute right-2 top-2 size-4 fill-amber-400 text-amber-400 group-hover:opacity-0" />
+      )}
+
+      <Dialog open={renameOpen} onOpenChange={setRenameOpen}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader><DialogTitle>Rename board</DialogTitle></DialogHeader>
+          <Input value={name} onChange={(e) => setName(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && rename.mutate()} />
+          <DialogFooter>
+            <Button onClick={() => rename.mutate()} disabled={!name.trim()}>Save</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </motion.div>
+  );
+}
