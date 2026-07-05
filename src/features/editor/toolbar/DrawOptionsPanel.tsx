@@ -5,6 +5,7 @@
  * active — the two never show at once.
  */
 import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
 import { useCanvasStore } from '../store/canvasStore';
 
 const COLORS = [
@@ -21,7 +22,8 @@ const WEIGHTS = [
 export function DrawOptionsPanel() {
   const tool = useCanvasStore((s) => s.tool);
   const preset = useCanvasStore((s) => s.drawPreset);
-  const { setDrawPreset } = useCanvasStore.getState();
+  const autoBeautify = useCanvasStore((s) => s.autoBeautify);
+  const { setDrawPreset, toggleBeautify } = useCanvasStore.getState();
 
   const isPaint = tool === 'brush';
 
@@ -83,6 +85,19 @@ export function DrawOptionsPanel() {
           <input type="range" className="ui-slider" min={1} max={20} step={1}
             value={preset.strokeWidth}
             onChange={(e) => setDrawPreset({ strokeWidth: Number(e.target.value) })} />
+        </div>
+      )}
+
+      {tool === 'pencil' && (
+        <div className="flex items-center justify-between">
+          <div className="space-y-0.5">
+            <Label className="text-xs text-muted-foreground">Auto-perfect</Label>
+            <p className="text-[10px] leading-snug text-muted-foreground/70">
+              Snap strokes to shapes, smooth writing
+            </p>
+          </div>
+          <Switch checked={autoBeautify} onCheckedChange={toggleBeautify}
+            aria-label="Toggle auto-perfect strokes" />
         </div>
       )}
 

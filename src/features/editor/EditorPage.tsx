@@ -12,7 +12,7 @@ import { useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import type Konva from 'konva';
 import {
-  Copy, ClipboardPaste, CopyPlus, Group, Lock, Trash2, Ungroup,
+  Copy, ClipboardPaste, CopyPlus, Group, Lock, Trash2, Type, Ungroup,
 } from 'lucide-react';
 import {
   ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator,
@@ -37,6 +37,7 @@ import { useCanvasShortcuts } from './hooks/useCanvasShortcuts';
 import { useRealtime } from './hooks/useRealtime';
 import { useCanvasStore } from './store/canvasStore';
 import { seedZ } from './utils/elementFactory';
+import { convertSelectionToText } from './utils/handwritingToText';
 import { LOCAL_BOARD_ID, loadGuestName, loadGuestScene, saveGuestName, setPendingMigrate } from './utils/guestBoard';
 
 /** Synthetic board object for the logged-out local scratch board. */
@@ -106,6 +107,9 @@ export function EditorPage({ guest = false }: { guest?: boolean } = {}) {
 
   const tool = useCanvasStore((s) => s.tool);
   const isDrawTool = tool === 'pencil' || tool === 'highlighter' || tool === 'brush';
+  const inkSelected = useCanvasStore((s) =>
+    s.selectedIds.some((id) => s.elements[id]?.type === 'draw' && !s.elements[id].locked),
+  );
 
   /** Open the sign-in gate and remember to migrate local work afterwards. */
   const requireAuth = useMemo(
@@ -154,6 +158,11 @@ export function EditorPage({ guest = false }: { guest?: boolean } = {}) {
           <ContextMenuItem onClick={() => store.duplicateSelection()}>
             <CopyPlus /> Duplicate <ContextMenuShortcut>⌘D</ContextMenuShortcut>
           </ContextMenuItem>
+          {inkSelected && (
+            <ContextMenuItem onClick={() => void convertSelectionToText()}>
+              <Type /> Convert to text
+            </ContextMenuItem>
+          )}
           <ContextMenuSeparator />
           <ContextMenuItem onClick={() => store.groupSelection()}>
             <Group /> Group <ContextMenuShortcut>⌘G</ContextMenuShortcut>

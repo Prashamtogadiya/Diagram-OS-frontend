@@ -25,6 +25,8 @@ import {
   shapeForTool,
 } from '../utils/elementFactory';
 import { elementBounds, rectsIntersect, snap, toWorld, type Rect as RectT } from '../utils/geometry';
+import { beautifyStroke } from '../utils/strokeBeautify';
+import { convertSelectionToText } from '../utils/handwritingToText';
 import { ElementRenderer, type ElementHandlers } from './ElementRenderer';
 import { ConnectorRenderer } from './ConnectorRenderer';
 import { GridLayer } from './GridLayer';
@@ -63,6 +65,7 @@ export function CanvasStage({ readOnly, stageRef }: CanvasStageProps) {
   const [guides, setGuides] = useState<{ v: number[]; h: number[] }>({ v: [], h: [] });
   const [pendingFrom, setPendingFrom] = useState<string | null>(null);
   const [spaceDown, setSpaceDown] = useState(false);
+  const [convertingInk, setConvertingInk] = useState(false);
 
   const elements = useCanvasStore((s) => s.elements);
   const selectedIds = useCanvasStore((s) => s.selectedIds);
@@ -300,6 +303,43 @@ export function CanvasStage({ readOnly, stageRef }: CanvasStageProps) {
         // real bounds so selection/transform behaves like any other shape.
         let points = el.data.points ?? [0, 0];
         if (points.length <= 2) points = [0, 0, 0.1, 0]; // bare click → dot
+
+        // Auto-beautify pencil strokes: convert to a recognized primitive,
+        // or clean up handwriting. Runs once here — never during the drag.
+        const state = useCanvasStore.getState();
+        if (state.autoBeautify && state.tool === 'pencil' && points.length >= 6) {
+          const result = beautifyStroke(points);
+          if (result.kind === 'shape') {
+            updateElements([{
+              id: el.id,
+              patch: {
+                type: result.type,
+                x: el.x + result.x,
+                y: el.y + result.y,
+                width: result.width,
+                height: result.height,
+                data: { points: undefined },
+              },
+            }], { skipHistory: true });
+            return; // pencil stays active, same as raw strokes
+          }
+          if (result.kind === 'line') {
+            updateElements([{
+              id: el.id,
+              patch: {
+                type: 'line',
+                x: el.x + result.x1,
+                y: el.y + result.y1,
+                width: 0,
+                height: 0,
+                data: { points: [0, 0, result.x2 - result.x1, result.y2 - result.y1] },
+              },
+            }], { skipHistory: true });
+            return;
+          }
+          points = result.points;
+        }
+
         let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
         for (let i = 0; i < points.length; i += 2) {
           minX = Math.min(minX, points[i]);
@@ -587,6 +627,22 @@ export function CanvasStage({ readOnly, stageRef }: CanvasStageProps) {
     return sorted.filter((el) => rectsIntersect(view, elementBounds(el)));
   }, [sorted, viewport, size]);
 
+  // Handwriting → text: offered whenever the selection holds pencil ink.
+  const inkSelected = useMemo(
+    () => selectedIds.some((id) => elements[id]?.type === 'draw' && !elements[id].locked),
+    [selectedIds, elements],
+  );
+
+  const handleConvertInk = useCallback(async () => {
+    if (convertingInk) return;
+    setConvertingInk(true);
+    try {
+      await convertSelectionToText();
+    } finally {
+      setConvertingInk(false);
+    }
+  }, [convertingInk]);
+
   // A text box being sized renders no visible geometry yet — draw a
   // dashed outline so the drag has live feedback.
   const sizing = drawingRef.current ? elements[drawingRef.current.id] : undefined;
@@ -704,6 +760,14 @@ export function CanvasStage({ readOnly, stageRef }: CanvasStageProps) {
         <div className="glass absolute left-1/2 top-4 -translate-x-1/2 rounded-full px-4 py-1.5 text-xs font-medium">
           Select a target element to connect
         </div>
+      )}
+
+      {!readOnly && tool === 'select' && inkSelected && (
+        <button type="button" onClick={handleConvertInk} disabled={convertingInk}
+          className="glass absolute left-1/2 top-4 -translate-x-1/2 rounded-full px-4 py-1.5 text-xs
+            font-medium transition-opacity hover:opacity-80 disabled:opacity-60">
+          {convertingInk ? 'Converting handwriting…' : 'Convert handwriting to text'}
+        </button>
       )}
     </div>
   );

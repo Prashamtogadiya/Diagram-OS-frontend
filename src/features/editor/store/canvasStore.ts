@@ -59,6 +59,8 @@ interface CanvasState {
   snapToGrid: boolean;
   /** Color + weight applied by the pencil/highlighter/paint tools. */
   drawPreset: { stroke: string; strokeWidth: number };
+  /** Auto-perfect pencil strokes: snap to shapes, smooth handwriting. */
+  autoBeautify: boolean;
   isDirty: boolean;
   collaborators: Collaborator[];
   clipboard: CanvasElement[];
@@ -103,6 +105,7 @@ interface CanvasState {
   setViewport: (viewport: Viewport) => void;
   toggleGrid: () => void;
   toggleSnap: () => void;
+  toggleBeautify: () => void;
   setDrawPreset: (patch: Partial<CanvasState['drawPreset']>) => void;
 
   // Presence
@@ -142,6 +145,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
     gridVisible: true,
     snapToGrid: false,
     drawPreset: { stroke: '#6366f1', strokeWidth: 3 },
+    autoBeautify: true,
     isDirty: false,
     collaborators: [],
     clipboard: [],
@@ -312,6 +316,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
     setViewport: (viewport) => set({ viewport }),
     toggleGrid: () => set({ gridVisible: !get().gridVisible }),
     toggleSnap: () => set({ snapToGrid: !get().snapToGrid }),
+    toggleBeautify: () => set({ autoBeautify: !get().autoBeautify }),
     setDrawPreset: (patch) => set({ drawPreset: { ...get().drawPreset, ...patch } }),
 
     // `presence:list` is a full snapshot resent on every join/leave/
