@@ -15,6 +15,7 @@ import { ForgotPasswordPage } from '@/features/auth/pages/ForgotPasswordPage';
 import { ResetPasswordPage } from '@/features/auth/pages/ResetPasswordPage';
 import { VerifyEmailPage } from '@/features/auth/pages/VerifyEmailPage';
 import { OAuthCallbackPage } from '@/features/auth/pages/OAuthCallbackPage';
+import { InviteAcceptPage } from '@/features/auth/pages/InviteAcceptPage';
 import { useSessionBootstrap } from '@/features/auth/useAuth';
 import { DashboardPage } from '@/features/dashboard/DashboardPage';
 import { EditorPage } from '@/features/editor/EditorPage';
@@ -60,6 +61,7 @@ function AppRoutes() {
         <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="/verify-email" element={<VerifyEmailPage />} />
         <Route path="/oauth/callback/:provider" element={<OAuthCallbackPage />} />
+        <Route path="/invite/:invitationId" element={<InviteAcceptPage />} />
 
         <Route path="/" element={<HomeRoute />} />
         <Route element={<ProtectedRoute />}>

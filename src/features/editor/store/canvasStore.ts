@@ -314,7 +314,19 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
     toggleSnap: () => set({ snapToGrid: !get().snapToGrid }),
     setDrawPreset: (patch) => set({ drawPreset: { ...get().drawPreset, ...patch } }),
 
-    setCollaborators: (collaborators) => set({ collaborators }),
+    // `presence:list` is a full snapshot resent on every join/leave/
+    // reconnect (including transient blips), so it carries no cursor
+    // data. Replacing the array outright would blank every cursor on
+    // each of those events; carry forward last-known positions instead.
+    setCollaborators: (collaborators) => {
+      const prevBySocket = new Map(get().collaborators.map((c) => [c.socketId, c]));
+      set({
+        collaborators: collaborators.map((c) => {
+          const cursor = prevBySocket.get(c.socketId)?.cursor;
+          return cursor ? { ...c, cursor } : c;
+        }),
+      });
+    },
     removeCollaborator: (socketId) =>
       set({ collaborators: get().collaborators.filter((c) => c.socketId !== socketId) }),
     setCollaboratorCursor: (socketId, cursor) =>

@@ -5,13 +5,24 @@ import tailwindcss from '@tailwindcss/vite';
 
 const BACKEND = 'http://localhost:5176';
 
-// Swallow the noisy ECONNRESET stack traces the dev proxy prints while
-// the backend restarts (tsx watch). The client already handles the
-// failed request gracefully; we just log one clean line.
+// When the backend is down/restarting the dev proxy would otherwise dump
+// an ECONNREFUSED/ECONNRESET stack trace and leave the request hanging.
+// Log one clean line and return a proper 503 so the client's refresh()
+// rejects cleanly instead of seeing a reset socket.
+let lastWarn = 0;
 const quietProxyError: ProxyOptions['configure'] = (proxy) => {
-  proxy.on('error', (err) => {
+  proxy.on('error', (err, _req, res) => {
     const code = (err as NodeJS.ErrnoException).code ?? err.message;
-    console.warn(`[proxy] backend unavailable (${code}) — is the API running on ${BACKEND}?`);
+    // Throttle so a burst of failed calls doesn't spam the console.
+    if (Date.now() - lastWarn > 2000) {
+      lastWarn = Date.now();
+      console.warn(`[proxy] backend unavailable (${code}) — is the API running on ${BACKEND}?`);
+    }
+    const httpRes = res as import('node:http').ServerResponse | undefined;
+    if (httpRes && 'writeHead' in httpRes && !httpRes.headersSent && !httpRes.writableEnded) {
+      httpRes.writeHead(503, { 'Content-Type': 'application/json' });
+      httpRes.end(JSON.stringify({ success: false, message: 'Backend unavailable' }));
+    }
   });
 };
 

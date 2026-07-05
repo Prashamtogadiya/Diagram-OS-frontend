@@ -239,8 +239,25 @@ function ShareDialog({
     onError: (err) => toast.error(apiErrorMessage(err)),
   });
 
+  // A fast double-click can fire two clicks before `disabled` re-renders
+  // in; the second request then hits "already pending" right after the
+  // first one's success already closed the dialog, which reads as the
+  // modal randomly closing. The pending check below is synchronous —
+  // it blocks the second call before either request even starts.
+  const sendInvite = (): void => {
+    if (inviteMutation.isPending || !email.trim()) return;
+    inviteMutation.mutate();
+  };
+
+  // Clear stale success/error state so reopening the dialog for a new
+  // invite doesn't inherit the previous attempt's status.
+  const handleOpenChange = (next: boolean): void => {
+    if (!next) inviteMutation.reset();
+    onOpenChange(next);
+  };
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Share "{board.name}"</DialogTitle>
@@ -248,7 +265,9 @@ function ShareDialog({
         </DialogHeader>
         <div className="flex gap-2">
           <Input placeholder="teammate@company.com" type="email" value={email}
-            onChange={(e) => setEmail(e.target.value)} className="flex-1" />
+            onChange={(e) => setEmail(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && sendInvite()}
+            className="flex-1" />
           <Select value={role} onValueChange={(v) => setRole(v as 'editor' | 'viewer')}>
             <SelectTrigger className="h-9 w-24"><SelectValue /></SelectTrigger>
             <SelectContent>
@@ -258,8 +277,9 @@ function ShareDialog({
           </Select>
         </div>
         <DialogFooter>
-          <Button onClick={() => inviteMutation.mutate()} disabled={!email.trim() || inviteMutation.isPending}>
-            Send invite
+          <Button onClick={sendInvite} disabled={!email.trim() || inviteMutation.isPending}>
+            {inviteMutation.isPending && <Loader2 className="animate-spin" />}
+            {inviteMutation.isPending ? 'Sending…' : 'Send invite'}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -1,7 +1,7 @@
 /**
  * Auth actions hook: login/signup/logout/OAuth + session bootstrap.
  */
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { authApi } from '@/services/api/auth.api';
@@ -51,9 +51,20 @@ export const useAuth = () => {
 
 /**
  * On app start, try to recover the session from the refresh cookie.
+ *
+ * The refresh token is single-use (rotated atomically) — two concurrent
+ * calls with the same cookie make the loser look like token replay and
+ * wipe every session. React StrictMode double-invokes this effect in
+ * dev, so without a guard every page load would fire the request twice
+ * and randomly log the user back out. One ref makes it fire once.
  */
 export const useSessionBootstrap = (): void => {
+  const started = useRef(false);
+
   useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+
     const { accessToken, setAuth, setBootstrapped } = useAuthStore.getState();
     if (accessToken) {
       setBootstrapped();

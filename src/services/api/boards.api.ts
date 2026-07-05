@@ -35,7 +35,13 @@ export const boardsApi = {
     api.post(`/boards/${id}/invite`, { email, role }),
   myInvitations: () => api.get<{ data: Invitation[] }>('/boards/invitations/me').then(unwrap),
   respondToInvitation: (id: string, accept: boolean) =>
-    api.post(`/boards/invitations/${id}/respond`, { accept }),
+    api.post<{ data: { boardId: string } }>(`/boards/invitations/${id}/respond`, { accept }).then(unwrap),
+  previewInvitation: (id: string) =>
+    api
+      .get<{ data: { boardName: string; inviterName: string; email: string; status: string } }>(
+        `/boards/invitations/${id}/preview`,
+      )
+      .then(unwrap),
 
   getScene: (id: string) => api.get<{ data: Scene }>(`/boards/${id}/elements`).then(unwrap),
   syncScene: (id: string, elements: Scene) => api.put(`/boards/${id}/elements`, { elements }),

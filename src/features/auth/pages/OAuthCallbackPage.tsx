@@ -9,6 +9,7 @@ import { authApi } from '@/services/api/auth.api';
 import { apiErrorMessage } from '@/services/api/client';
 import { useAuthStore } from '@/store/authStore';
 import { googleRedirectUri } from '../OAuthButtons';
+import { getPendingInvite } from '../pendingInvite';
 
 export function OAuthCallbackPage() {
   const { provider } = useParams<{ provider: string }>();
@@ -30,7 +31,11 @@ export function OAuthCallbackPage() {
     exchange
       .then(({ user, accessToken }) => {
         useAuthStore.getState().setAuth(user, accessToken);
-        navigate('/');
+        // Resume accepting whatever invite sent them through OAuth in the
+        // first place — the invite page's own effect does the actual
+        // accept once it sees `user` set, so just return them there.
+        const pendingInvite = getPendingInvite();
+        navigate(pendingInvite ? `/invite/${pendingInvite}` : '/');
       })
       .catch((err) => setError(apiErrorMessage(err)));
   }, [provider, params, navigate]);

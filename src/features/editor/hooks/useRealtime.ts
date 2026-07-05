@@ -4,6 +4,7 @@
  * mutations. Conflict strategy is last-write-wins per element.
  */
 import { useEffect } from 'react';
+import { toast } from 'sonner';
 import { getSocket } from '@/services/socket';
 import { useCanvasStore } from '../store/canvasStore';
 import type { CanvasElement, Collaborator } from '@/types/element';
@@ -32,6 +33,9 @@ export const useRealtime = (boardId: string | undefined): void => {
     const onDelete = ({ ids }: { ids: string[] }) =>
       useCanvasStore.getState().deleteElements(ids, { remote: true });
     const onReconnect = () => socket.emit('board:join', boardId);
+    // The server rejects joins for boards you no longer have access to
+    // (e.g. removed mid-session) — surface it instead of failing silently.
+    const onJoinError = () => toast.error("You don't have access to this board anymore");
 
     socket.on('presence:list', onPresence);
     socket.on('presence:left', onLeft);
@@ -39,6 +43,7 @@ export const useRealtime = (boardId: string | undefined): void => {
     socket.on('element:upsert', onUpsert);
     socket.on('element:delete', onDelete);
     socket.on('connect', onReconnect);
+    socket.on('board:join-error', onJoinError);
 
     return () => {
       socket.emit('board:leave');
@@ -48,6 +53,7 @@ export const useRealtime = (boardId: string | undefined): void => {
       socket.off('element:upsert', onUpsert);
       socket.off('element:delete', onDelete);
       socket.off('connect', onReconnect);
+      socket.off('board:join-error', onJoinError);
       useCanvasStore.getState().setEmitter(null);
     };
   }, [boardId]);

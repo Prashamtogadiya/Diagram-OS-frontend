@@ -3,6 +3,7 @@
  * switcher and the profile menu (with avatar upload dialog).
  */
 import { useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bell, Check, LogOut, Moon, MoonStar, PenTool, Search, Sun, SunMoon, User, X } from 'lucide-react';
 import { toast } from 'sonner';
@@ -65,12 +66,14 @@ function NotificationsMenu() {
     refetchInterval: 30_000,
   });
 
+  const navigate = useNavigate();
   const respond = useMutation({
     mutationFn: ({ id, accept }: { id: string; accept: boolean }) =>
       boardsApi.respondToInvitation(id, accept),
-    onSuccess: () => {
+    onSuccess: (result, { accept }) => {
       void queryClient.invalidateQueries({ queryKey: ['invitations'] });
       void queryClient.invalidateQueries({ queryKey: ['boards'] });
+      if (accept) navigate(`/board/${result.boardId}`);
     },
     onError: (err) => toast.error(apiErrorMessage(err)),
   });
