@@ -6,9 +6,13 @@ import tailwindcss from '@tailwindcss/vite';
 const BACKEND = 'http://localhost:5176';
 
 // When the backend is down/restarting the dev proxy would otherwise dump
-// an ECONNREFUSED/ECONNRESET stack trace and leave the request hanging.
-// Log one clean line and return a proper 503 so the client's refresh()
-// rejects cleanly instead of seeing a reset socket.
+// an ECONNREFUSED stack trace and leave the request hanging. Log one
+// clean line and return a proper 503 so the client's refresh() rejects
+// cleanly instead of seeing a reset socket.
+//
+// Note: only /api is proxied. The realtime socket connects straight to
+// the backend (see services/socket.ts), so its reconnection loop never
+// spams this terminal while the API is down.
 let lastWarn = 0;
 const quietProxyError: ProxyOptions['configure'] = (proxy) => {
   proxy.on('error', (err, _req, res) => {
@@ -35,7 +39,6 @@ export default defineConfig({
   server: {
     proxy: {
       '/api': { target: BACKEND, changeOrigin: true, configure: quietProxyError },
-      '/socket.io': { target: BACKEND, ws: true, configure: quietProxyError },
     },
   },
 });
