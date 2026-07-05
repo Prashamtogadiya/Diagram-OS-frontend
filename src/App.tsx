@@ -4,6 +4,7 @@
  */
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { Loader2 } from 'lucide-react';
 import { Toaster } from 'sonner';
 import { ThemeProvider } from '@/components/theme/ThemeProvider';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -17,6 +18,8 @@ import { OAuthCallbackPage } from '@/features/auth/pages/OAuthCallbackPage';
 import { useSessionBootstrap } from '@/features/auth/useAuth';
 import { DashboardPage } from '@/features/dashboard/DashboardPage';
 import { EditorPage } from '@/features/editor/EditorPage';
+import { useGuestMigration } from '@/features/editor/hooks/useGuestMigration';
+import { useAuthStore } from '@/store/authStore';
 import { ProtectedRoute } from '@/routes/ProtectedRoute';
 
 const queryClient = new QueryClient({
@@ -25,8 +28,28 @@ const queryClient = new QueryClient({
   },
 });
 
+/**
+ * Landing route. Logged-in users get their dashboard; guests get a local
+ * scratch editor instead of a login wall — no account needed to draw.
+ */
+function HomeRoute() {
+  const user = useAuthStore((s) => s.user);
+  const isBootstrapping = useAuthStore((s) => s.isBootstrapping);
+
+  if (isBootstrapping) {
+    return (
+      <div className="flex min-h-screen items-center justify-center">
+        <Loader2 className="size-6 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  return user ? <DashboardPage /> : <EditorPage guest />;
+}
+
 function AppRoutes() {
   useSessionBootstrap();
+  useGuestMigration();
 
   return (
     <>
@@ -38,8 +61,8 @@ function AppRoutes() {
         <Route path="/verify-email" element={<VerifyEmailPage />} />
         <Route path="/oauth/callback/:provider" element={<OAuthCallbackPage />} />
 
+        <Route path="/" element={<HomeRoute />} />
         <Route element={<ProtectedRoute />}>
-          <Route path="/" element={<DashboardPage />} />
           <Route path="/board/:boardId" element={<EditorPage />} />
         </Route>
       </Routes>

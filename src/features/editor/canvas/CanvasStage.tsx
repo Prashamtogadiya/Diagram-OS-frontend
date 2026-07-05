@@ -678,6 +678,9 @@ export function CanvasStage({ readOnly, stageRef }: CanvasStageProps) {
               borderStrokeWidth={1.5} rotateAnchorOffset={28}
               rotationSnaps={[0, 45, 90, 135, 180, 225, 270, 315]}
               rotationSnapTolerance={6}
+              // Built-in cursor for the rotate handle; Konva resets it on
+              // mouseout, so it never leaks into normal canvas use.
+              rotateAnchorCursor={ROTATE_CURSOR}
               ignoreStroke padding={5}
               anchorStyleFunc={(anchor) => {
                 // Grab target is much larger than the visible handle, so
@@ -689,16 +692,6 @@ export function CanvasStage({ readOnly, stageRef }: CanvasStageProps) {
                   ctx.closePath();
                   ctx.fillStrokeShape(shape);
                 });
-                // Konva defaults the rotate handle to a crosshair — swap
-                // in a circular-arrow cursor. Our listener runs after
-                // Konva's, so it wins on hover.
-                if (anchor.hasName('rotater')) {
-                  anchor.off('.rotatecursor');
-                  anchor.on('mouseenter.rotatecursor', () => {
-                    const container = anchor.getStage()?.container();
-                    if (container) container.style.cursor = ROTATE_CURSOR;
-                  });
-                }
               }} />
           )}
         </Layer>

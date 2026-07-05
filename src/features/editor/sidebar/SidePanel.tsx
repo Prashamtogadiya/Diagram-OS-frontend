@@ -20,16 +20,18 @@ import { AnalyticsPanel } from './AnalyticsPanel';
 
 type PanelId = 'library' | 'layers' | 'comments' | 'versions' | 'analytics';
 
-const PANELS: { id: PanelId; icon: React.ReactNode; label: string }[] = [
+const PANELS: { id: PanelId; icon: React.ReactNode; label: string; cloud?: boolean }[] = [
   { id: 'library', icon: <Shapes />, label: 'Library' },
   { id: 'layers', icon: <Layers />, label: 'Layers' },
-  { id: 'comments', icon: <MessageSquare />, label: 'Comments' },
-  { id: 'versions', icon: <History />, label: 'Versions' },
-  { id: 'analytics', icon: <BarChart3 />, label: 'Analytics' },
+  { id: 'comments', icon: <MessageSquare />, label: 'Comments', cloud: true },
+  { id: 'versions', icon: <History />, label: 'Versions', cloud: true },
+  { id: 'analytics', icon: <BarChart3 />, label: 'Analytics', cloud: true },
 ];
 
-export function SidePanel({ boardId }: { boardId: string }) {
+export function SidePanel({ boardId, guest = false }: { boardId: string; guest?: boolean }) {
   const [active, setActive] = useState<PanelId | null>('library');
+  // Comments / versions / analytics need a real cloud board.
+  const panels = guest ? PANELS.filter((p) => !p.cloud) : PANELS;
   // Remembered so the collapse toggle reopens the panel you were using.
   const [lastActive, setLastActive] = useState<PanelId>('library');
 
@@ -60,7 +62,7 @@ export function SidePanel({ boardId }: { boardId: string }) {
           <TooltipContent side="right">{active ? 'Hide panel' : 'Show panel'}</TooltipContent>
         </Tooltip>
         <div className="mx-1 my-0.5 h-px bg-border" />
-        {PANELS.map((panel) => (
+        {panels.map((panel) => (
           <Tooltip key={panel.id}>
             <TooltipTrigger asChild>
               <Button

@@ -14,6 +14,8 @@ import {
   FileText,
   Image as ImageIcon,
   Loader2,
+  LogIn,
+  PenTool,
   Play,
   Share2,
   Upload,
@@ -44,9 +46,13 @@ interface Props {
   board: Board;
   stageRef: React.RefObject<Konva.Stage | null>;
   onPresent: () => void;
+  /** Logged-out local board — gates cloud actions behind a sign-in modal. */
+  guest?: boolean;
+  onRequireAuth?: (reason: string) => void;
+  onRenameGuest?: (name: string) => void;
 }
 
-export function EditorTopBar({ board, stageRef, onPresent }: Props) {
+export function EditorTopBar({ board, stageRef, onPresent, guest = false, onRequireAuth, onRenameGuest }: Props) {
   const [name, setName] = useState(board.name);
   const [shareOpen, setShareOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -57,6 +63,12 @@ export function EditorTopBar({ board, stageRef, onPresent }: Props) {
     mutationFn: (newName: string) => boardsApi.update(board.id, { name: newName }),
     onError: (err) => toast.error(apiErrorMessage(err)),
   });
+
+  const commitRename = (): void => {
+    if (!name.trim() || name === board.name) return;
+    if (guest) onRenameGuest?.(name.trim());
+    else renameMutation.mutate(name.trim());
+  };
 
   const elements = (): CanvasElement[] => Object.values(useCanvasStore.getState().elements);
 
@@ -104,69 +116,92 @@ export function EditorTopBar({ board, stageRef, onPresent }: Props) {
   return (
     <>
       <div className="glass absolute left-1/2 top-3 z-20 flex -translate-x-1/2 items-center gap-2 rounded-xl px-2 py-1.5">
-        <Button variant="ghost" size="icon-sm" asChild aria-label="Back to dashboard">
-          <Link to="/"><ArrowLeft /></Link>
-        </Button>
+        {guest ? (
+          <span className="flex items-center gap-1.5 pl-1 pr-0.5 font-bold" title="Local board">
+            <PenTool className="size-4 text-primary" />
+          </span>
+        ) : (
+          <Button variant="ghost" size="icon-sm" asChild aria-label="Back to dashboard">
+            <Link to="/"><ArrowLeft /></Link>
+          </Button>
+        )}
 
         <Input
           value={name}
           onChange={(e) => setName(e.target.value)}
-          onBlur={() => name.trim() && name !== board.name && renameMutation.mutate(name.trim())}
+          onBlur={commitRename}
           className="h-7 w-44 border-none bg-transparent text-center text-sm font-semibold shadow-none focus-visible:ring-1"
         />
 
-        <span className="flex w-5 items-center justify-center text-muted-foreground" title={isDirty ? 'Saving…' : 'Saved'}>
+        <span
+          className="flex w-5 items-center justify-center text-muted-foreground"
+          title={guest ? (isDirty ? 'Saving locally…' : 'Saved on this device') : isDirty ? 'Saving…' : 'Saved'}
+        >
           {isDirty ? <Loader2 className="size-3.5 animate-spin" /> : <Check className="size-3.5" />}
         </span>
 
-        <div className="flex -space-x-1.5">
-          {unique.slice(0, 5).map((c) => (
-            <Avatar key={c.userId} className="size-6 border-2 border-card" title={c.name}>
-              <AvatarFallback style={{ background: `${c.color}30`, color: c.color }}>
-                {c.name.slice(0, 2).toUpperCase()}
-              </AvatarFallback>
-            </Avatar>
-          ))}
-        </div>
+        {!guest && (
+          <div className="flex -space-x-1.5">
+            {unique.slice(0, 5).map((c) => (
+              <Avatar key={c.userId} className="size-6 border-2 border-card" title={c.name}>
+                <AvatarFallback style={{ background: `${c.color}30`, color: c.color }}>
+                  {c.name.slice(0, 2).toUpperCase()}
+                </AvatarFallback>
+              </Avatar>
+            ))}
+          </div>
+        )}
 
-        <Button variant="ghost" size="sm" onClick={() => setShareOpen(true)}>
+        <Button variant="ghost" size="sm" onClick={() => (guest ? onRequireAuth?.('share') : setShareOpen(true))}>
           <Share2 /> Share
         </Button>
 
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon-sm" aria-label="Export"><Download /></Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuLabel>Export</DropdownMenuLabel>
-            <DropdownMenuItem onClick={() => stageRef.current && exportPng(stageRef.current, elements(), board.name)}>
-              <ImageIcon /> PNG image
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => exportSvg(elements(), board.name)}>
-              <ImageIcon /> SVG vector
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => exportJson(elements(), board.name)}>
-              <FileJson /> JSON scene
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => exportMarkdown(elements(), board.name)}>
-              <FileText /> Markdown
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={handleExportSql}>
-              <FileText /> SQL (from ER tables)
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuLabel>Import</DropdownMenuLabel>
-            <DropdownMenuItem onClick={() => fileInputRef.current?.click()}>
-              <Upload /> JSON / image file
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        {guest ? (
+          <Button variant="ghost" size="icon-sm" aria-label="Export" onClick={() => onRequireAuth?.('download')}>
+            <Download />
+          </Button>
+        ) : (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon-sm" aria-label="Export"><Download /></Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuLabel>Export</DropdownMenuLabel>
+              <DropdownMenuItem onClick={() => stageRef.current && exportPng(stageRef.current, elements(), board.name)}>
+                <ImageIcon /> PNG image
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => exportSvg(elements(), board.name)}>
+                <ImageIcon /> SVG vector
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => exportJson(elements(), board.name)}>
+                <FileJson /> JSON scene
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => exportMarkdown(elements(), board.name)}>
+                <FileText /> Markdown
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={handleExportSql}>
+                <FileText /> SQL (from ER tables)
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuLabel>Import</DropdownMenuLabel>
+              <DropdownMenuItem onClick={() => fileInputRef.current?.click()}>
+                <Upload /> JSON / image file
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
 
-        <ThemeMenu />
+        {!guest && <ThemeMenu />}
 
-        <Button size="sm" onClick={onPresent}>
+        <Button variant="ghost" size="sm" onClick={onPresent}>
           <Play /> Present
         </Button>
+
+        {guest && (
+          <Button size="sm" onClick={() => onRequireAuth?.('save')}>
+            <LogIn /> Sign in to save
+          </Button>
+        )}
       </div>
 
       <input ref={fileInputRef} type="file" accept="application/json,image/*" className="hidden"
@@ -176,7 +211,7 @@ export function EditorTopBar({ board, stageRef, onPresent }: Props) {
           e.target.value = '';
         }} />
 
-      <ShareDialog board={board} open={shareOpen} onOpenChange={setShareOpen} />
+      {!guest && <ShareDialog board={board} open={shareOpen} onOpenChange={setShareOpen} />}
     </>
   );
 }

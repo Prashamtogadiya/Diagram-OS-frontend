@@ -18,5 +18,7 @@ export function ProtectedRoute() {
     );
   }
 
-  return user ? <Outlet /> : <Navigate to="/login" replace />;
+  // Not signed in → send home (dashboard when authed, guest editor when
+  // not) instead of a forced login page.
+  return user ? <Outlet /> : <Navigate to="/" replace />;
 }

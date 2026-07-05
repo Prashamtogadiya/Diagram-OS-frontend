@@ -2,8 +2,12 @@
  * Board editor route: loads board + scene, wires realtime, autosave and
  * shortcuts, and composes the canvas with its floating UI (toolbars,
  * docks, minimap, context menu, presentation overlay).
+ *
+ * Also serves logged-out guests: with `guest`, it runs against a local
+ * scratch board persisted in localStorage (no queries, no realtime), and
+ * gates save/share/download behind a sign-in modal.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import type Konva from 'konva';
@@ -15,8 +19,10 @@ import {
   ContextMenuShortcut, ContextMenuTrigger,
 } from '@/components/ui/context-menu';
 import { Skeleton } from '@/components/ui/skeleton';
+import { AuthGateDialog } from '@/features/auth/AuthGateDialog';
 import { boardsApi } from '@/services/api/boards.api';
 import { useAuthStore } from '@/store/authStore';
+import type { Board } from '@/types/api';
 import { CanvasStage } from './canvas/CanvasStage';
 import { Minimap } from './canvas/Minimap';
 import { EditorTopBar } from './EditorTopBar';
@@ -31,48 +37,93 @@ import { useCanvasShortcuts } from './hooks/useCanvasShortcuts';
 import { useRealtime } from './hooks/useRealtime';
 import { useCanvasStore } from './store/canvasStore';
 import { seedZ } from './utils/elementFactory';
+import { LOCAL_BOARD_ID, loadGuestName, loadGuestScene, saveGuestName, setPendingMigrate } from './utils/guestBoard';
 
-export function EditorPage() {
+/** Synthetic board object for the logged-out local scratch board. */
+const guestBoard = (name: string): Board => ({
+  id: LOCAL_BOARD_ID,
+  name,
+  owner: '',
+  members: [],
+  tags: [],
+  isStarred: false,
+  isArchived: false,
+  isLocked: false,
+  createdAt: new Date().toISOString(),
+  updatedAt: new Date().toISOString(),
+});
+
+export function EditorPage({ guest = false }: { guest?: boolean } = {}) {
   const { boardId } = useParams<{ boardId: string }>();
   const stageRef = useRef<Konva.Stage | null>(null);
   const [presenting, setPresenting] = useState(false);
+  const [gateOpen, setGateOpen] = useState(false);
+  const [gateReason, setGateReason] = useState('save');
+  const [guestName, setGuestName] = useState(loadGuestName);
   const user = useAuthStore((s) => s.user);
 
-  const { data: board } = useQuery({
+  const { data: fetchedBoard } = useQuery({
     queryKey: ['board', boardId],
     queryFn: () => boardsApi.get(boardId as string),
-    enabled: Boolean(boardId),
+    enabled: Boolean(boardId) && !guest,
   });
 
   const { data: scene, isLoading: sceneLoading } = useQuery({
     queryKey: ['scene', boardId],
     queryFn: () => boardsApi.getScene(boardId as string),
-    enabled: Boolean(boardId),
+    enabled: Boolean(boardId) && !guest,
     staleTime: Infinity,
     refetchOnWindowFocus: false,
   });
 
+  const board = guest ? guestBoard(guestName) : fetchedBoard;
+
   // Load the scene into the canvas store exactly once per board visit.
   useEffect(() => {
+    if (guest) {
+      const local = loadGuestScene();
+      useCanvasStore.getState().loadScene(LOCAL_BOARD_ID, local);
+      seedZ(local);
+      // Guests draw on a dark canvas — default the pencil to white so
+      // strokes are visible out of the box.
+      useCanvasStore.getState().setDrawPreset({ stroke: '#ffffff' });
+      return () => useCanvasStore.getState().reset();
+    }
     if (boardId && scene) {
       useCanvasStore.getState().loadScene(boardId, scene);
       seedZ(scene);
     }
     return () => useCanvasStore.getState().reset();
-  }, [boardId, scene]);
+  }, [guest, boardId, scene]);
 
   const myRole = board?.members.find((m) => m.user === user?.id)?.role ??
     (board?.owner === user?.id ? 'owner' : 'viewer');
-  const readOnly = myRole === 'viewer' || Boolean(board?.isLocked && myRole !== 'owner');
+  const readOnly = guest ? false : (myRole === 'viewer' || Boolean(board?.isLocked && myRole !== 'owner'));
 
-  useRealtime(boardId);
-  useAutosave(boardId, !readOnly);
+  useRealtime(guest ? undefined : boardId);
+  useAutosave(boardId, !readOnly, guest);
   useCanvasShortcuts(!presenting && !readOnly);
 
   const tool = useCanvasStore((s) => s.tool);
   const isDrawTool = tool === 'pencil' || tool === 'highlighter' || tool === 'brush';
 
-  if (!board || sceneLoading) {
+  /** Open the sign-in gate and remember to migrate local work afterwards. */
+  const requireAuth = useMemo(
+    () => (reason: string) => {
+      setPendingMigrate(true);
+      setGateReason(reason);
+      setGateOpen(true);
+    },
+    [],
+  );
+
+  const renameGuest = (name: string): void => {
+    const next = name.trim() || 'Untitled board';
+    setGuestName(next);
+    saveGuestName(next);
+  };
+
+  if (!guest && (!board || sceneLoading)) {
     return (
       <div className="flex h-screen items-center justify-center bg-canvas">
         <div className="space-y-3">
@@ -121,10 +172,17 @@ export function EditorPage() {
         </ContextMenuContent>
       </ContextMenu>
 
-      {!presenting && (
+      {!presenting && board && (
         <>
-          <EditorTopBar board={board} stageRef={stageRef} onPresent={() => setPresenting(true)} />
-          <SidePanel boardId={board.id} />
+          <EditorTopBar
+            board={board}
+            stageRef={stageRef}
+            onPresent={() => setPresenting(true)}
+            guest={guest}
+            onRequireAuth={requireAuth}
+            onRenameGuest={renameGuest}
+          />
+          <SidePanel boardId={board.id} guest={guest} />
           {!readOnly && <Toolbar />}
           {!readOnly && (isDrawTool ? <DrawOptionsPanel /> : <StylePanel />)}
           <ZoomControls />
@@ -133,6 +191,8 @@ export function EditorPage() {
       )}
 
       {presenting && <PresentationMode onExit={() => setPresenting(false)} />}
+
+      <AuthGateDialog open={gateOpen} onOpenChange={setGateOpen} reason={gateReason} />
     </div>
   );
 }

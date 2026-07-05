@@ -13,17 +13,27 @@ export const useAuth = () => {
   const navigate = useNavigate();
   const { setAuth, clear } = useAuthStore.getState();
 
-  const login = async (email: string, password: string): Promise<void> => {
+  const login = async (
+    email: string,
+    password: string,
+    opts: { redirect?: boolean } = {},
+  ): Promise<void> => {
     const { user, accessToken } = await authApi.login({ email, password });
     setAuth(user, accessToken);
-    navigate('/');
+    // Modal (guest gate) logins skip navigation — migration handles it.
+    if (opts.redirect !== false) navigate('/');
   };
 
-  const signup = async (name: string, email: string, password: string): Promise<void> => {
+  const signup = async (
+    name: string,
+    email: string,
+    password: string,
+    opts: { redirect?: boolean } = {},
+  ): Promise<void> => {
     const { user, accessToken } = await authApi.signup({ name, email, password });
     setAuth(user, accessToken);
     toast.success('Welcome! Check your inbox to verify your email.');
-    navigate('/');
+    if (opts.redirect !== false) navigate('/');
   };
 
   const logout = async (): Promise<void> => {
@@ -32,7 +42,7 @@ export const useAuth = () => {
     } finally {
       disconnectSocket();
       clear();
-      navigate('/login');
+      navigate('/');
     }
   };
 
