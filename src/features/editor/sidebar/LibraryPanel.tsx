@@ -3,7 +3,6 @@
  * an ER table starter. Click to drop at the viewport center.
  */
 import { Database } from 'lucide-react';
-import { ScrollArea } from '@/components/ui/scroll-area';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { LIBRARY } from '@/constants/library';
 import { useCanvasStore } from '../store/canvasStore';
@@ -37,7 +36,7 @@ export function LibraryPanel() {
 
       {LIBRARY.map((cat) => (
         <TabsContent key={cat.id} value={cat.id} className="mt-2 min-h-0 flex-1">
-          <ScrollArea className="h-full px-3 pb-3">
+          <div className="h-full px-3 pb-3 overflow-y-auto overscroll-contain scrollbar-thin">
             <div className="grid grid-cols-2 gap-2">
               {cat.items.map((item) => (
                 <button
@@ -66,7 +65,7 @@ export function LibraryPanel() {
                 </button>
               )}
             </div>
-          </ScrollArea>
+          </div>
         </TabsContent>
       ))}
     </Tabs>

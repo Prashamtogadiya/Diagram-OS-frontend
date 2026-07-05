@@ -22,6 +22,7 @@ import { Minimap } from './canvas/Minimap';
 import { EditorTopBar } from './EditorTopBar';
 import { PresentationMode } from './presentation/PresentationMode';
 import { SidePanel } from './sidebar/SidePanel';
+import { DrawOptionsPanel } from './toolbar/DrawOptionsPanel';
 import { StylePanel } from './toolbar/StylePanel';
 import { Toolbar } from './toolbar/Toolbar';
 import { ZoomControls } from './toolbar/ZoomControls';
@@ -67,6 +68,9 @@ export function EditorPage() {
   useRealtime(boardId);
   useAutosave(boardId, !readOnly);
   useCanvasShortcuts(!presenting && !readOnly);
+
+  const tool = useCanvasStore((s) => s.tool);
+  const isDrawTool = tool === 'pencil' || tool === 'highlighter' || tool === 'brush';
 
   if (!board || sceneLoading) {
     return (
@@ -122,7 +126,7 @@ export function EditorPage() {
           <EditorTopBar board={board} stageRef={stageRef} onPresent={() => setPresenting(true)} />
           <SidePanel boardId={board.id} />
           {!readOnly && <Toolbar />}
-          {!readOnly && <StylePanel />}
+          {!readOnly && (isDrawTool ? <DrawOptionsPanel /> : <StylePanel />)}
           <ZoomControls />
           <Minimap />
         </>

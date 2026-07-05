@@ -4,7 +4,6 @@
  */
 import { useQuery } from '@tanstack/react-query';
 import { Activity, Layers3, MessageSquare, Users } from 'lucide-react';
-import { ScrollArea } from '@/components/ui/scroll-area';
 import { Skeleton } from '@/components/ui/skeleton';
 import { boardsApi } from '@/services/api/boards.api';
 
@@ -33,7 +32,7 @@ export function AnalyticsPanel({ boardId }: { boardId: string }) {
   ];
 
   return (
-    <ScrollArea className="h-full">
+    <div className="h-full overflow-y-auto overscroll-contain scrollbar-thin">
       <div className="space-y-4 p-3">
         <div className="grid grid-cols-2 gap-2">
           {stats.map((stat) => (
@@ -77,6 +76,6 @@ export function AnalyticsPanel({ boardId }: { boardId: string }) {
           </div>
         </div>
       </div>
-    </ScrollArea>
+    </div>
   );
 }

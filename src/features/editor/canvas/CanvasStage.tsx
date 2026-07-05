@@ -30,6 +30,11 @@ import { ConnectorRenderer } from './ConnectorRenderer';
 import { GridLayer } from './GridLayer';
 import { TextEditOverlay } from './TextEditOverlay';
 import { CursorOverlay } from './CursorOverlay';
+import { cursorForTool, ROTATE_CURSOR } from './cursors';
+import { useCssVar } from './useCssVar';
+
+const FREEHAND_TOOLS = ['pencil', 'brush', 'highlighter'] as const;
+const isFreehand = (tool: string): boolean => (FREEHAND_TOOLS as readonly string[]).includes(tool);
 
 const GUIDE_THRESHOLD = 6;
 const CULL_PADDING = 300;
@@ -61,6 +66,7 @@ export function CanvasStage({ readOnly, stageRef }: CanvasStageProps) {
 
   const elements = useCanvasStore((s) => s.elements);
   const selectedIds = useCanvasStore((s) => s.selectedIds);
+  const editingId = useCanvasStore((s) => s.editingId);
   const tool = useCanvasStore((s) => s.tool);
   const viewport = useCanvasStore((s) => s.viewport);
   const gridVisible = useCanvasStore((s) => s.gridVisible);
@@ -77,6 +83,10 @@ export function CanvasStage({ readOnly, stageRef }: CanvasStageProps) {
   } = useCanvasStore.getState();
 
   const isPanTool = tool === 'hand' || spaceDown;
+
+  // Canvas 2D can't resolve var() — feed Konva the computed theme colors.
+  const accentColor = useCssVar('--primary', '#6366f1');
+  const gridColor = useCssVar('--canvas-grid', '#e2e8f0');
 
   // ── Resize + space-pan key tracking ─────────────────────
   useEffect(() => {
@@ -109,24 +119,45 @@ export function CanvasStage({ readOnly, stageRef }: CanvasStageProps) {
   }, []);
 
   // ── Camera ──────────────────────────────────────────────
+  // Wheel events fire far faster than frames (trackpads: 100+/s). Deltas
+  // accumulate and apply once per animation frame — one store update, one
+  // redraw per frame instead of per event.
+  const wheelPending = useRef({ dx: 0, dy: 0, zoom: 1, raf: 0 });
+
+  const flushWheel = useCallback(() => {
+    const pending = wheelPending.current;
+    pending.raf = 0;
+    const vp = useCanvasStore.getState().viewport;
+
+    if (pending.zoom !== 1) {
+      const pointer = stageRef.current?.getPointerPosition();
+      if (pointer) {
+        const scale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, vp.scale * pending.zoom));
+        const world = toWorld(vp, pointer.x, pointer.y);
+        setViewport({ x: pointer.x - world.x * scale, y: pointer.y - world.y * scale, scale });
+      }
+    } else {
+      setViewport({ ...vp, x: vp.x - pending.dx, y: vp.y - pending.dy });
+    }
+    pending.dx = 0;
+    pending.dy = 0;
+    pending.zoom = 1;
+  }, [setViewport]);
+
   const handleWheel = useCallback(
     (e: KonvaEventObject<WheelEvent>) => {
       e.evt.preventDefault();
-      const vp = useCanvasStore.getState().viewport;
+      const pending = wheelPending.current;
 
       if (e.evt.ctrlKey || e.evt.metaKey) {
-        // Zoom toward the pointer.
-        const pointer = stageRef.current?.getPointerPosition();
-        if (!pointer) return;
-        const direction = e.evt.deltaY > 0 ? 1 / ZOOM_STEP : ZOOM_STEP;
-        const scale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, vp.scale * direction));
-        const world = toWorld(vp, pointer.x, pointer.y);
-        setViewport({ x: pointer.x - world.x * scale, y: pointer.y - world.y * scale, scale });
+        pending.zoom *= e.evt.deltaY > 0 ? 1 / ZOOM_STEP : ZOOM_STEP;
       } else {
-        setViewport({ ...vp, x: vp.x - e.evt.deltaX, y: vp.y - e.evt.deltaY });
+        pending.dx += e.evt.deltaX;
+        pending.dy += e.evt.deltaY;
       }
+      if (!pending.raf) pending.raf = requestAnimationFrame(flushWheel);
     },
-    [setViewport],
+    [flushWheel],
   );
 
   // ── Pointer position helpers ────────────────────────────
@@ -139,11 +170,15 @@ export function CanvasStage({ readOnly, stageRef }: CanvasStageProps) {
   // ── Stage (empty space) interactions ────────────────────
   const handleStagePointerDown = useCallback(
     (e: KonvaEventObject<PointerEvent>) => {
-      if (e.target !== stageRef.current || readOnly || isPanTool) return;
+      if (readOnly || isPanTool) return;
+      // Selection only starts on empty canvas; drawing tools start anywhere.
+      if (tool === 'select' && e.target !== stageRef.current) return;
       const point = worldPointer();
       if (!point) return;
-      const x = snap(point.x, snapEnabled);
-      const y = snap(point.y, snapEnabled);
+      // Freehand strokes follow the cursor exactly — grid snapping would
+      // offset the stroke start and make lines feel jumpy.
+      const x = isFreehand(tool) ? point.x : snap(point.x, snapEnabled);
+      const y = isFreehand(tool) ? point.y : snap(point.y, snapEnabled);
 
       if (tool === 'select') {
         setSelection([]);
@@ -153,8 +188,7 @@ export function CanvasStage({ readOnly, stageRef }: CanvasStageProps) {
 
       // Click-to-place elements
       const placed =
-        tool === 'text' ? createText(x, y)
-        : tool === 'sticky' ? createSticky(x, y)
+        tool === 'sticky' ? createSticky(x, y)
         : tool === 'code' ? createCodeBlock(x, y)
         : tool === 'frame'
           ? createFrame(x, y, Object.values(useCanvasStore.getState().elements).filter((el) => el.type === 'frame').length + 1)
@@ -164,12 +198,16 @@ export function CanvasStage({ readOnly, stageRef }: CanvasStageProps) {
         upsertElements([placed]);
         setSelection([placed.id]);
         setTool('select');
-        if (placed.type === 'text' || placed.type === 'sticky') setEditingId(placed.id);
+        if (placed.type === 'sticky') setEditingId(placed.id);
         return;
       }
 
-      // Drag-to-size shapes and freehand strokes
-      const shape = shapeForTool(tool, x, y);
+      // Drag-to-size shapes, text boxes and freehand strokes.
+      // Text starts at zero size: drag sets the box, a bare click falls
+      // back to a default-sized box on pointer-up.
+      const shape = tool === 'text'
+        ? { ...createText(x, y), width: 0, height: 0 }
+        : shapeForTool(tool, x, y, useCanvasStore.getState().drawPreset);
       if (shape) {
         upsertElements([shape]);
         drawingRef.current = { id: shape.id, startX: x, startY: y };
@@ -178,7 +216,7 @@ export function CanvasStage({ readOnly, stageRef }: CanvasStageProps) {
     [tool, readOnly, isPanTool, snapEnabled, worldPointer, upsertElements, setSelection, setTool, setEditingId],
   );
 
-  const handleStagePointerMove = useCallback(() => {
+  const handleStagePointerMove = useCallback((e: KonvaEventObject<PointerEvent>) => {
     const point = worldPointer();
     if (!point) return;
 
@@ -192,6 +230,15 @@ export function CanvasStage({ readOnly, stageRef }: CanvasStageProps) {
       }
     }
 
+    // Drag-erase: hold the button and sweep across elements.
+    if (tool === 'eraser' && !readOnly && e.evt.buttons === 1) {
+      let node: Konva.Node | null = e.target === stageRef.current ? null : e.target;
+      while (node && !node.id()) node = node.getParent();
+      const id = node?.id();
+      if (id && useCanvasStore.getState().elements[id]) deleteElements([id]);
+      return;
+    }
+
     if (marquee) {
       setMarquee({ ...marquee, width: point.x - marquee.x, height: point.y - marquee.y });
       return;
@@ -203,8 +250,15 @@ export function CanvasStage({ readOnly, stageRef }: CanvasStageProps) {
     if (!el) return;
 
     if (el.type === 'draw') {
+      const points = el.data.points ?? [0, 0];
+      // Skip sub-pixel moves — fewer points means smoother tension curves
+      // and lighter elements without visibly changing the stroke.
+      const lastX = el.x + points[points.length - 2];
+      const lastY = el.y + points[points.length - 1];
+      const minStep = 1.5 / useCanvasStore.getState().viewport.scale;
+      if (Math.hypot(point.x - lastX, point.y - lastY) < minStep) return;
       updateElements(
-        [{ id: el.id, patch: { data: { points: [...(el.data.points ?? []), point.x - el.x, point.y - el.y] } } }],
+        [{ id: el.id, patch: { data: { points: [...points, point.x - el.x, point.y - el.y] } } }],
         { skipHistory: true },
       );
     } else if (el.type === 'line' || el.type === 'arrow') {
@@ -217,7 +271,7 @@ export function CanvasStage({ readOnly, stageRef }: CanvasStageProps) {
         { skipHistory: true },
       );
     }
-  }, [marquee, snapEnabled, worldPointer, updateElements]);
+  }, [marquee, tool, readOnly, snapEnabled, worldPointer, updateElements, deleteElements]);
 
   const handleStagePointerUp = useCallback(() => {
     if (marquee) {
@@ -238,16 +292,67 @@ export function CanvasStage({ readOnly, stageRef }: CanvasStageProps) {
 
     const drawing = drawingRef.current;
     if (drawing) {
-      const el = useCanvasStore.getState().elements[drawing.id];
-      // A bare click with a shape tool: give the shape a sensible default size.
-      if (el && el.type !== 'draw' && Math.abs(el.width) < 4 && Math.abs(el.height) < 4) {
-        updateElements([{ id: el.id, patch: { width: 140, height: 100 } }], { skipHistory: true });
-      }
       drawingRef.current = null;
+      const el = useCanvasStore.getState().elements[drawing.id];
+
+      if (el?.type === 'draw') {
+        // Normalize the stroke: shift points into positive space and store
+        // real bounds so selection/transform behaves like any other shape.
+        let points = el.data.points ?? [0, 0];
+        if (points.length <= 2) points = [0, 0, 0.1, 0]; // bare click → dot
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        for (let i = 0; i < points.length; i += 2) {
+          minX = Math.min(minX, points[i]);
+          maxX = Math.max(maxX, points[i]);
+          minY = Math.min(minY, points[i + 1]);
+          maxY = Math.max(maxY, points[i + 1]);
+        }
+        updateElements([{
+          id: el.id,
+          patch: {
+            x: el.x + minX,
+            y: el.y + minY,
+            width: maxX - minX,
+            height: maxY - minY,
+            data: { points: points.map((v, i) => (i % 2 === 0 ? v - minX : v - minY)) },
+          },
+        }], { skipHistory: true });
+        // Keep the tool active — sketching is a multi-stroke activity.
+        return;
+      }
+
+      if (el && !el.data.points) {
+        // Normalize a drag toward the top/left so width/height stay
+        // positive — negative sizes break selection and transform math.
+        let { x, y, width, height } = el;
+        if (width < 0) { x += width; width = -width; }
+        if (height < 0) { y += height; height = -height; }
+
+        if (el.type === 'text') {
+          // Bare click → default box. A dragged box also sets the font
+          // size from its height, so a big box means big text.
+          let fontSize = el.style.fontSize;
+          if (height >= 24) fontSize = Math.min(96, Math.max(12, Math.round(height * 0.55)));
+          if (width < 20) width = 240;
+          if (height < 24) height = Math.max(32, fontSize * 1.5);
+          updateElements([{
+            id: el.id,
+            patch: { x, y, width, height, style: { ...el.style, fontSize } },
+          }], { skipHistory: true });
+          setSelection([el.id]);
+          setEditingId(el.id);
+          setTool('select');
+          return;
+        }
+
+        // A bare click with a shape tool: sensible default size.
+        if (width < 4 && height < 4) { width = 140; height = 100; }
+        updateElements([{ id: el.id, patch: { x, y, width, height } }], { skipHistory: true });
+      }
       setSelection([drawing.id]);
       setTool('select');
     }
-  }, [marquee, setSelection, setTool, updateElements]);
+  }, [marquee, setSelection, setTool, setEditingId, updateElements]);
 
   // ── Element interactions ────────────────────────────────
   const handleElementPointerDown = useCallback(
@@ -257,6 +362,23 @@ export function CanvasStage({ readOnly, stageRef }: CanvasStageProps) {
       if (tool === 'eraser') {
         deleteElements([el.id]);
         return;
+      }
+
+      if (tool === 'brush') {
+        // Paint: recolor the clicked element with the active color —
+        // fill for closed shapes, stroke for lines and freehand.
+        e.cancelBubble = true;
+        const { drawPreset } = useCanvasStore.getState();
+        const fillable = ['rect', 'ellipse', 'diamond', 'triangle', 'sticky', 'frame', 'node'].includes(el.type);
+        updateElements([{
+          id: el.id,
+          patch: {
+            style: fillable
+              ? { ...el.style, fill: drawPreset.stroke }
+              : { ...el.style, stroke: drawPreset.stroke },
+          },
+        }]);
+        return; // tool stays active — paint several elements in a row
       }
 
       if (tool === 'connector') {
@@ -299,6 +421,20 @@ export function CanvasStage({ readOnly, stageRef }: CanvasStageProps) {
       }
     },
     [readOnly, setEditingId],
+  );
+
+  // Double-click on empty canvas: drop a text box and start typing.
+  const handleStageDblClick = useCallback(
+    (e: KonvaEventObject<MouseEvent>) => {
+      if (readOnly || tool !== 'select' || e.target !== stageRef.current) return;
+      const point = worldPointer();
+      if (!point) return;
+      const text = createText(point.x, point.y - 14);
+      upsertElements([text]);
+      setSelection([text.id]);
+      setEditingId(text.id);
+    },
+    [readOnly, tool, worldPointer, upsertElements, setSelection, setEditingId],
   );
 
   const handleDragStart = useCallback(
@@ -412,8 +548,17 @@ export function CanvasStage({ readOnly, stageRef }: CanvasStageProps) {
       // Point-based shapes scale their geometry instead of width/height.
       if (el.data.points) {
         patch.data = { points: el.data.points.map((v, i) => (i % 2 === 0 ? v * scaleX : v * scaleY)) };
-        patch.width = el.width;
-        patch.height = el.height;
+        patch.width = Math.abs(el.width * scaleX);
+        patch.height = Math.abs(el.height * scaleY);
+      }
+      // Text follows the element's size — resizing a note doubles the
+      // note, not just its empty space.
+      if (['text', 'sticky', 'code'].includes(el.type)) {
+        const factor = (Math.abs(scaleX) + Math.abs(scaleY)) / 2;
+        patch.style = {
+          ...el.style,
+          fontSize: Math.min(200, Math.max(6, Math.round(el.style.fontSize * factor * 10) / 10)),
+        };
       }
       return [{ id, patch }];
     });
@@ -422,31 +567,44 @@ export function CanvasStage({ readOnly, stageRef }: CanvasStageProps) {
   }, []);
 
   // ── Viewport culling ────────────────────────────────────
-  const { visibleElements, connectors } = useMemo(() => {
+  // Sorting only depends on the scene; the per-frame work during pan/zoom
+  // is just the visibility filter.
+  const { sorted, connectors } = useMemo(() => {
     const all = Object.values(elements);
+    return {
+      sorted: all.filter((el) => el.type !== 'connector').sort((a, b) => a.zIndex - b.zIndex),
+      connectors: all.filter((el) => el.type === 'connector'),
+    };
+  }, [elements]);
+
+  const visibleElements = useMemo(() => {
     const view: RectT = {
       x: -viewport.x / viewport.scale - CULL_PADDING,
       y: -viewport.y / viewport.scale - CULL_PADDING,
       width: size.width / viewport.scale + CULL_PADDING * 2,
       height: size.height / viewport.scale + CULL_PADDING * 2,
     };
-    const shapes = all
-      .filter((el) => el.type !== 'connector' && rectsIntersect(view, elementBounds(el)))
-      .sort((a, b) => a.zIndex - b.zIndex);
-    const conns = all.filter((el) => el.type === 'connector');
-    return { visibleElements: shapes, connectors: conns };
-  }, [elements, viewport, size]);
+    return sorted.filter((el) => rectsIntersect(view, elementBounds(el)));
+  }, [sorted, viewport, size]);
 
-  const cursorClass = isPanTool
-    ? 'cursor-grab active:cursor-grabbing'
-    : tool === 'select'
-      ? 'cursor-default'
-      : tool === 'eraser'
-        ? 'cursor-cell'
-        : 'cursor-crosshair';
+  // A text box being sized renders no visible geometry yet — draw a
+  // dashed outline so the drag has live feedback.
+  const sizing = drawingRef.current ? elements[drawingRef.current.id] : undefined;
+  const textPreview = sizing?.type === 'text' ? sizing : null;
+
+  const cursorClass = isPanTool ? 'cursor-grab active:cursor-grabbing' : '';
+  // Elements only capture pointer events for tools that target them —
+  // otherwise (pencil/brush/shapes/…) strokes must start on top of
+  // existing elements without being swallowed.
+  const elementsInteractive =
+    tool === 'select' || tool === 'eraser' || tool === 'connector' || tool === 'brush';
 
   return (
-    <div ref={containerRef} className={`absolute inset-0 overflow-hidden bg-canvas ${cursorClass}`}>
+    <div
+      ref={containerRef}
+      className={`absolute inset-0 overflow-hidden bg-canvas ${cursorClass}`}
+      style={isPanTool ? undefined : { cursor: cursorForTool(tool) }}
+    >
       <Stage
         ref={stageRef}
         width={size.width}
@@ -465,29 +623,44 @@ export function CanvasStage({ readOnly, stageRef }: CanvasStageProps) {
         onPointerDown={handleStagePointerDown}
         onPointerMove={handleStagePointerMove}
         onPointerUp={handleStagePointerUp}
+        onDblClick={handleStageDblClick}
       >
         {gridVisible && (
           <GridLayer viewport={viewport} width={size.width} height={size.height}
-            color="var(--canvas-grid)" />
+            color={gridColor} />
         )}
 
-        <Layer>
+        <Layer listening={elementsInteractive}>
           {connectors.map((connector) => (
             <ConnectorRenderer key={connector.id} connector={connector}
               from={connector.data.from ? elements[connector.data.from] : undefined}
               to={connector.data.to ? elements[connector.data.to] : undefined}
               onPointerDown={handleElementPointerDown} />
           ))}
-          {visibleElements.map((el) => (
-            <ElementRenderer key={el.id} element={el} handlers={handlers}
-              draggable={tool === 'select' && !readOnly} />
-          ))}
+          {visibleElements.map((el) =>
+            // Plain text hides while its overlay editor is open (the overlay
+            // is transparent, so both would show at once).
+            el.id === editingId && el.type === 'text' ? null : (
+              <ElementRenderer key={el.id} element={el} handlers={handlers}
+                draggable={tool === 'select' && !readOnly} />
+            ),
+          )}
         </Layer>
 
         <Layer listening={tool === 'select'}>
           {marquee && (
-            <Rect x={marquee.x} y={marquee.y} width={marquee.width} height={marquee.height}
-              fill="rgba(99,102,241,0.08)" stroke="#6366f1" strokeWidth={1 / viewport.scale} />
+            <>
+              <Rect x={marquee.x} y={marquee.y} width={marquee.width} height={marquee.height}
+                fill={accentColor} opacity={0.08} listening={false} />
+              <Rect x={marquee.x} y={marquee.y} width={marquee.width} height={marquee.height}
+                stroke={accentColor} strokeWidth={1 / viewport.scale} listening={false} />
+            </>
+          )}
+          {textPreview && (
+            <Rect x={textPreview.x} y={textPreview.y}
+              width={textPreview.width} height={textPreview.height}
+              stroke={accentColor} dash={[6, 4]} strokeWidth={1 / viewport.scale}
+              listening={false} />
           )}
           {guides.v.map((x) => (
             <Line key={`v${x}`} points={[x, -100000, x, 100000]} stroke="#f43f5e"
@@ -499,9 +672,34 @@ export function CanvasStage({ readOnly, stageRef }: CanvasStageProps) {
           ))}
           {!readOnly && (
             <Transformer ref={transformerRef} onTransformEnd={handleTransformEnd}
-              rotateEnabled anchorSize={8} anchorCornerRadius={2}
-              borderStroke="#6366f1" anchorStroke="#6366f1" anchorFill="white"
-              ignoreStroke padding={4} />
+              rotateEnabled flipEnabled={false}
+              anchorSize={10} anchorCornerRadius={5} anchorStrokeWidth={1.5}
+              borderStroke={accentColor} anchorStroke={accentColor} anchorFill="#ffffff"
+              borderStrokeWidth={1.5} rotateAnchorOffset={28}
+              rotationSnaps={[0, 45, 90, 135, 180, 225, 270, 315]}
+              rotationSnapTolerance={6}
+              ignoreStroke padding={5}
+              anchorStyleFunc={(anchor) => {
+                // Grab target is much larger than the visible handle, so
+                // resizing doesn't demand pixel-perfect aim.
+                anchor.hitFunc((ctx, shape) => {
+                  const pad = 8;
+                  ctx.beginPath();
+                  ctx.rect(-pad, -pad, shape.width() + pad * 2, shape.height() + pad * 2);
+                  ctx.closePath();
+                  ctx.fillStrokeShape(shape);
+                });
+                // Konva defaults the rotate handle to a crosshair — swap
+                // in a circular-arrow cursor. Our listener runs after
+                // Konva's, so it wins on hover.
+                if (anchor.hasName('rotater')) {
+                  anchor.off('.rotatecursor');
+                  anchor.on('mouseenter.rotatecursor', () => {
+                    const container = anchor.getStage()?.container();
+                    if (container) container.style.cursor = ROTATE_CURSOR;
+                  });
+                }
+              }} />
           )}
         </Layer>
       </Stage>

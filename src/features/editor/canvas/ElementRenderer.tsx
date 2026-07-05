@@ -68,12 +68,15 @@ function ElementRendererInner({ element: el, draggable, handlers }: Props) {
   const common = commonProps(el, draggable, handlers);
   const stroke = style.stroke;
   const fill = style.fill === 'transparent' ? undefined : style.fill;
+  // Zero-alpha fill instead of none: Konva only hit-tests filled area when
+  // a fill exists, so hollow shapes stay selectable by their interior.
+  const hitFill = fill ?? 'rgba(0,0,0,0)';
   const dash = dashFor(style);
 
   switch (el.type) {
     case 'rect':
       return (
-        <Rect {...common} width={el.width} height={el.height} stroke={stroke} fill={fill}
+        <Rect {...common} width={el.width} height={el.height} stroke={stroke} fill={hitFill}
           strokeWidth={style.strokeWidth} dash={dash} cornerRadius={style.cornerRadius} />
       );
 
@@ -81,18 +84,18 @@ function ElementRendererInner({ element: el, draggable, handlers }: Props) {
       return (
         <Ellipse {...common} offsetX={-el.width / 2} offsetY={-el.height / 2}
           radiusX={Math.abs(el.width / 2)} radiusY={Math.abs(el.height / 2)}
-          stroke={stroke} fill={fill} strokeWidth={style.strokeWidth} dash={dash} />
+          stroke={stroke} fill={hitFill} strokeWidth={style.strokeWidth} dash={dash} />
       );
 
     case 'diamond':
       return (
-        <Line {...common} closed stroke={stroke} fill={fill} strokeWidth={style.strokeWidth} dash={dash}
+        <Line {...common} closed stroke={stroke} fill={hitFill} strokeWidth={style.strokeWidth} dash={dash}
           points={[el.width / 2, 0, el.width, el.height / 2, el.width / 2, el.height, 0, el.height / 2]} />
       );
 
     case 'triangle':
       return (
-        <Line {...common} closed stroke={stroke} fill={fill} strokeWidth={style.strokeWidth} dash={dash}
+        <Line {...common} closed stroke={stroke} fill={hitFill} strokeWidth={style.strokeWidth} dash={dash}
           points={[el.width / 2, 0, el.width, el.height, 0, el.height]} />
       );
 
@@ -102,12 +105,34 @@ function ElementRendererInner({ element: el, draggable, handlers }: Props) {
           strokeWidth={style.strokeWidth} dash={dash} hitStrokeWidth={12} lineCap="round" />
       );
 
-    case 'arrow':
+    case 'arrow': {
+      const pts = el.data.points ?? [];
+      // Two-point arrows render as an n8n-style bezier S-curve: control
+      // handles extend along the dominant axis, depth adapts to length.
+      if (pts.length === 4) {
+        const [x1, y1, x2, y2] = pts;
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const reach = Math.min(120, Math.max(24, Math.hypot(dx, dy) * 0.35));
+        const horizontal = Math.abs(dx) >= Math.abs(dy);
+        const c1 = horizontal
+          ? [x1 + Math.sign(dx || 1) * reach, y1]
+          : [x1, y1 + Math.sign(dy || 1) * reach];
+        const c2 = horizontal
+          ? [x2 - Math.sign(dx || 1) * reach, y2]
+          : [x2, y2 - Math.sign(dy || 1) * reach];
+        return (
+          <Arrow {...common} bezier points={[x1, y1, c1[0], c1[1], c2[0], c2[1], x2, y2]}
+            stroke={stroke} fill={stroke} strokeWidth={style.strokeWidth} dash={dash}
+            hitStrokeWidth={12} pointerLength={10} pointerWidth={10} lineCap="round" />
+        );
+      }
       return (
-        <Arrow {...common} points={el.data.points ?? []} stroke={stroke} fill={stroke}
+        <Arrow {...common} points={pts} stroke={stroke} fill={stroke}
           strokeWidth={style.strokeWidth} dash={dash} hitStrokeWidth={12}
           pointerLength={10} pointerWidth={10} lineCap="round" />
       );
+    }
 
     case 'draw':
       return (
@@ -127,7 +152,7 @@ function ElementRendererInner({ element: el, draggable, handlers }: Props) {
       return (
         <Group {...common}>
           <Rect width={el.width} height={el.height} fill={style.fill} cornerRadius={6}
-            shadowColor="black" shadowBlur={12} shadowOpacity={0.18} shadowOffsetY={4} />
+            shadowForStrokeEnabled={false} perfectDrawEnabled={false} shadowColor="black" shadowBlur={12} shadowOpacity={0.18} shadowOffsetY={4} />
           <Text text={el.data.text || 'Double-click to edit'} fontSize={style.fontSize}
             fontFamily="Inter" fill="#1e293b" width={el.width - 20} height={el.height - 20}
             x={10} y={10} wrap="word" />
@@ -152,7 +177,7 @@ function ElementRendererInner({ element: el, draggable, handlers }: Props) {
       return (
         <Group {...common}>
           <Rect width={el.width} height={el.height} fill="#0f172a" cornerRadius={10}
-            stroke={stroke} strokeWidth={1} shadowColor="black" shadowBlur={16}
+            stroke={stroke} strokeWidth={1} shadowForStrokeEnabled={false} perfectDrawEnabled={false} shadowColor="black" shadowBlur={16}
             shadowOpacity={0.25} shadowOffsetY={6} />
           <Rect width={el.width} height={30} fill="#1e293b" cornerRadius={[10, 10, 0, 0]} />
           {[0, 1, 2].map((i) => (
@@ -170,14 +195,20 @@ function ElementRendererInner({ element: el, draggable, handlers }: Props) {
     case 'node': {
       const item = libraryItem(el.data.iconKey ?? '');
       const color = item?.color ?? stroke;
+      // Typography follows the card size (base design: 150×90 → 20/12px),
+      // so resizing an S3/api/db node scales its badge and label with it.
+      const unit = Math.min(el.width, el.height);
+      const badgeSize = Math.max(12, unit * 0.22);
+      const labelSize = Math.max(9, unit * 0.13);
       return (
         <Group {...common}>
           <Rect width={el.width} height={el.height} fill={fill ?? `${color}14`} stroke={color}
             strokeWidth={style.strokeWidth} cornerRadius={12}
-            shadowColor={color} shadowBlur={10} shadowOpacity={0.15} />
-          <Text text={item?.badge ?? '?'} fontSize={20} fontFamily="JetBrains Mono"
-            fontStyle="bold" fill={color} width={el.width} align="center" y={el.height / 2 - 24} />
-          <Text text={el.data.label ?? item?.label ?? ''} fontSize={12} fontFamily="Inter"
+            shadowForStrokeEnabled={false} perfectDrawEnabled={false} shadowColor={color} shadowBlur={10} shadowOpacity={0.15} />
+          <Text text={item?.badge ?? '?'} fontSize={badgeSize} fontFamily="JetBrains Mono"
+            fontStyle="bold" fill={color} width={el.width} align="center"
+            y={el.height / 2 - badgeSize - 4} />
+          <Text text={el.data.label ?? item?.label ?? ''} fontSize={labelSize} fontFamily="Inter"
             fill={color} width={el.width} align="center" y={el.height / 2 + 6} />
         </Group>
       );
@@ -189,7 +220,7 @@ function ElementRendererInner({ element: el, draggable, handlers }: Props) {
       return (
         <Group {...common}>
           <Rect width={el.width} height={height} fill="#faf9ff" stroke={stroke}
-            strokeWidth={1.5} cornerRadius={10} shadowColor="black" shadowBlur={14}
+            strokeWidth={1.5} cornerRadius={10} shadowForStrokeEnabled={false} perfectDrawEnabled={false} shadowColor="black" shadowBlur={14}
             shadowOpacity={0.12} shadowOffsetY={4} />
           <Rect width={el.width} height={TABLE_HEADER} fill={stroke} cornerRadius={[10, 10, 0, 0]} />
           <Text text={el.data.tableName ?? 'table'} fontSize={13} fontFamily="JetBrains Mono"

@@ -8,7 +8,6 @@ import { History, RotateCcw, GitCompare } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { ScrollArea } from '@/components/ui/scroll-area';
 import { boardsApi } from '@/services/api/boards.api';
 import { useCanvasStore } from '../store/canvasStore';
 
@@ -54,7 +53,7 @@ export function VersionsPanel({ boardId }: { boardId: string }) {
         </Button>
       </div>
 
-      <ScrollArea className="min-h-0 flex-1">
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain scrollbar-thin">
         <div className="space-y-2 p-3">
           {versions.length === 0 && (
             <p className="py-8 text-center text-xs text-muted-foreground">No versions saved yet</p>
@@ -85,7 +84,7 @@ export function VersionsPanel({ boardId }: { boardId: string }) {
             </div>
           ))}
         </div>
-      </ScrollArea>
+      </div>
     </div>
   );
 }

@@ -7,6 +7,27 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/*
+ * Accent system — every theme color derives from three variables:
+ *   --accent-h (hue) / --accent-c (chroma) / --accent-l (+ dark variant).
+ * Adding a new accent = one [data-accent='…'] block that overrides them.
+ * The picker sets `data-accent` on <html>; it works in light AND dark.
+ */
+:root {
+  --accent-h: 277;
+  --accent-c: 0.22;
+  --accent-l: 0.55;
+  --accent-l-dark: 0.66;
+}
+
+[data-accent='blue'] { --accent-h: 260; --accent-c: 0.21; }
+[data-accent='sky'] { --accent-h: 237; --accent-c: 0.17; --accent-l: 0.58; }
+[data-accent='teal'] { --accent-h: 183; --accent-c: 0.13; --accent-l: 0.56; }
+[data-accent='green'] { --accent-h: 150; --accent-c: 0.17; --accent-l: 0.56; }
+[data-accent='orange'] { --accent-h: 48; --accent-c: 0.19; --accent-l: 0.63; --accent-l-dark: 0.71; }
+[data-accent='pink'] { --accent-h: 354; --accent-c: 0.22; --accent-l: 0.59; --accent-l-dark: 0.67; }
+[data-accent='purple'] { --accent-h: 304; --accent-c: 0.23; }
+
 :root {
   --background: oklch(0.985 0.002 247);
   --foreground: oklch(0.19 0.015 260);
@@ -14,19 +35,19 @@
   --card-foreground: oklch(0.19 0.015 260);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.19 0.015 260);
-  --primary: oklch(0.55 0.22 264);
+  --primary: oklch(var(--accent-l) var(--accent-c) var(--accent-h));
   --primary-foreground: oklch(0.985 0 0);
   --secondary: oklch(0.955 0.005 247);
   --secondary-foreground: oklch(0.25 0.02 260);
   --muted: oklch(0.955 0.005 247);
   --muted-foreground: oklch(0.51 0.015 257);
-  --accent: oklch(0.94 0.01 255);
+  --accent: oklch(0.94 0.012 var(--accent-h));
   --accent-foreground: oklch(0.22 0.02 260);
   --destructive: oklch(0.6 0.22 25);
   --destructive-foreground: oklch(0.985 0 0);
   --border: oklch(0.91 0.006 255);
   --input: oklch(0.91 0.006 255);
-  --ring: oklch(0.55 0.22 264);
+  --ring: var(--primary);
   --radius: 0.625rem;
 
   --canvas: oklch(0.975 0.003 247);
@@ -40,22 +61,43 @@
   --card-foreground: oklch(0.93 0.006 255);
   --popover: oklch(0.2 0.014 262);
   --popover-foreground: oklch(0.93 0.006 255);
-  --primary: oklch(0.62 0.2 264);
+  --primary: oklch(var(--accent-l-dark) var(--accent-c) var(--accent-h));
   --primary-foreground: oklch(0.985 0 0);
   --secondary: oklch(0.24 0.014 262);
   --secondary-foreground: oklch(0.93 0.006 255);
   --muted: oklch(0.24 0.014 262);
   --muted-foreground: oklch(0.64 0.012 257);
-  --accent: oklch(0.27 0.016 262);
+  --accent: oklch(0.28 0.02 var(--accent-h));
   --accent-foreground: oklch(0.93 0.006 255);
   --destructive: oklch(0.65 0.2 25);
   --destructive-foreground: oklch(0.985 0 0);
   --border: oklch(0.28 0.014 262);
   --input: oklch(0.28 0.014 262);
-  --ring: oklch(0.62 0.2 264);
+  --ring: var(--primary);
 
   --canvas: oklch(0.14 0.01 262);
   --canvas-grid: oklch(0.24 0.012 262);
+}
+
+/* True-black theme — applied on top of .dark for AMOLED-style contrast. */
+.black {
+  --background: oklch(0 0 0);
+  --foreground: oklch(0.99 0 0);
+  --card: oklch(0.11 0.005 262);
+  --card-foreground: oklch(0.99 0 0);
+  --popover: oklch(0.1 0.005 262);
+  --popover-foreground: oklch(0.99 0 0);
+  --secondary: oklch(0.16 0.008 262);
+  --secondary-foreground: oklch(0.99 0 0);
+  --muted: oklch(0.16 0.008 262);
+  --muted-foreground: oklch(0.7 0.01 257);
+  --accent: oklch(0.2 0.015 var(--accent-h));
+  --accent-foreground: oklch(0.99 0 0);
+  --border: oklch(0.22 0.01 262);
+  --input: oklch(0.22 0.01 262);
+
+  --canvas: oklch(0 0 0);
+  --canvas-grid: oklch(0.2 0.008 262);
 }
 
 @theme inline {
@@ -116,4 +158,70 @@
 @utility scrollbar-thin {
   scrollbar-width: thin;
   scrollbar-color: color-mix(in oklab, var(--color-muted-foreground) 30%, transparent) transparent;
+}
+
+/* Styled range input — replaces the browser-default slider */
+@utility ui-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 1rem;
+  background: transparent;
+  cursor: pointer;
+
+  &::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: 9999px;
+    background: color-mix(in oklab, var(--color-muted-foreground) 25%, transparent);
+  }
+  &::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    margin-top: -5px;
+    width: 14px;
+    height: 14px;
+    border-radius: 9999px;
+    background: var(--color-primary);
+    border: 2px solid var(--color-card);
+    box-shadow: 0 1px 4px rgb(0 0 0 / 0.35);
+    transition: transform 0.12s ease;
+  }
+  &:active::-webkit-slider-thumb {
+    transform: scale(1.2);
+  }
+  &::-moz-range-track {
+    height: 4px;
+    border-radius: 9999px;
+    background: color-mix(in oklab, var(--color-muted-foreground) 25%, transparent);
+  }
+  &::-moz-range-thumb {
+    width: 14px;
+    height: 14px;
+    border: 2px solid var(--color-card);
+    border-radius: 9999px;
+    background: var(--color-primary);
+    box-shadow: 0 1px 4px rgb(0 0 0 / 0.35);
+  }
+}
+
+/* Styled <input type=color> — swatch-shaped, no browser chrome */
+@utility ui-color-input {
+  -webkit-appearance: none;
+  appearance: none;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+
+  &::-webkit-color-swatch-wrapper {
+    padding: 0;
+  }
+  &::-webkit-color-swatch {
+    border: 1px solid color-mix(in oklab, var(--color-border) 80%, transparent);
+    border-radius: 0.375rem;
+  }
+  &::-moz-color-swatch {
+    border: 1px solid color-mix(in oklab, var(--color-border) 80%, transparent);
+    border-radius: 0.375rem;
+  }
 }

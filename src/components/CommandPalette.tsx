@@ -27,7 +27,8 @@ export function CommandPalette() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
-      if (e.key.toLowerCase() === 'k' && (e.ctrlKey || e.metaKey)) {
+      // e.key is undefined for some synthetic events (autofill, IME).
+      if (e.key?.toLowerCase() === 'k' && (e.ctrlKey || e.metaKey)) {
         e.preventDefault();
         setOpen((v) => !v);
       }

@@ -8,7 +8,6 @@ import { Check, CornerDownRight, Send, Trash2, Undo2 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
 import { boardsApi } from '@/services/api/boards.api';
 import { getSocket } from '@/services/socket';
@@ -61,7 +60,7 @@ export function CommentsPanel({ boardId }: { boardId: string }) {
 
   return (
     <div className="flex h-full flex-col">
-      <ScrollArea className="min-h-0 flex-1">
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain scrollbar-thin">
         <div className="space-y-3 p-3">
           {topLevel.length === 0 && (
             <p className="py-8 text-center text-xs text-muted-foreground">No comments yet</p>
@@ -86,7 +85,7 @@ export function CommentsPanel({ boardId }: { boardId: string }) {
             </div>
           ))}
         </div>
-      </ScrollArea>
+      </div>
 
       <div className="border-t p-3">
         {replyTo && (

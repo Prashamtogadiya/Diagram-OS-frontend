@@ -12,7 +12,7 @@ import {
   Highlighter,
   Minus,
   MousePointer2,
-  Paintbrush,
+  PaintBucket,
   Pencil,
   Spline,
   Square,
@@ -49,8 +49,8 @@ const GROUPS: ToolDef[][] = [
   ],
   [
     { tool: 'pencil', icon: <Pencil />, label: 'Pencil', shortcut: 'P' },
-    { tool: 'brush', icon: <Paintbrush />, label: 'Brush', shortcut: 'B' },
     { tool: 'highlighter', icon: <Highlighter />, label: 'Highlighter', shortcut: '' },
+    { tool: 'brush', icon: <PaintBucket />, label: 'Paint fill', shortcut: 'B' },
   ],
   [
     { tool: 'text', icon: <Type />, label: 'Text', shortcut: 'T' },

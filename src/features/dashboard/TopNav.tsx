@@ -4,7 +4,7 @@
  */
 import { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bell, Check, LogOut, Moon, PenTool, Search, Sun, SunMoon, User, X } from 'lucide-react';
+import { Bell, Check, LogOut, Moon, MoonStar, PenTool, Search, Sun, SunMoon, User, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -19,7 +19,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Kbd } from '@/components/ui/kbd';
 import { Label } from '@/components/ui/label';
-import { useTheme } from '@/components/theme/ThemeProvider';
+import { ACCENTS, useTheme } from '@/components/theme/ThemeProvider';
 import { apiErrorMessage } from '@/services/api/client';
 import { authApi } from '@/services/api/auth.api';
 import { boardsApi } from '@/services/api/boards.api';
@@ -125,19 +125,47 @@ function NotificationsMenu() {
   );
 }
 
-function ThemeMenu() {
-  const { theme, setTheme } = useTheme();
-  const icon = theme === 'dark' ? <Moon /> : theme === 'light' ? <Sun /> : <SunMoon />;
+export function ThemeMenu() {
+  const { theme, accent, setTheme, setAccent } = useTheme();
+  const icon =
+    theme === 'dark' ? <Moon /> : theme === 'black' ? <MoonStar /> : theme === 'light' ? <Sun /> : <SunMoon />;
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" size="icon" aria-label="Theme">{icon}</Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        <DropdownMenuItem onClick={() => setTheme('light')}><Sun /> Light</DropdownMenuItem>
-        <DropdownMenuItem onClick={() => setTheme('dark')}><Moon /> Dark</DropdownMenuItem>
-        <DropdownMenuItem onClick={() => setTheme('system')}><SunMoon /> System</DropdownMenuItem>
+      <DropdownMenuContent align="end" className="w-52">
+        <DropdownMenuItem onClick={() => setTheme('light')}>
+          <Sun /> Light {theme === 'light' && <Check className="ml-auto size-3.5" />}
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => setTheme('dark')}>
+          <Moon /> Dark {theme === 'dark' && <Check className="ml-auto size-3.5" />}
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => setTheme('black')}>
+          <MoonStar /> Black {theme === 'black' && <Check className="ml-auto size-3.5" />}
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => setTheme('system')}>
+          <SunMoon /> System {theme === 'system' && <Check className="ml-auto size-3.5" />}
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuLabel className="text-xs text-muted-foreground">Accent color</DropdownMenuLabel>
+        <div className="grid grid-cols-4 gap-1.5 px-2 pb-2 pt-1">
+          {ACCENTS.map((a) => (
+            <button
+              key={a.id}
+              aria-label={`${a.label} accent`}
+              title={a.label}
+              className={`flex size-8 items-center justify-center rounded-full transition-transform hover:scale-110 ${
+                accent === a.id ? 'ring-2 ring-ring ring-offset-2 ring-offset-popover' : ''
+              }`}
+              style={{ background: a.color }}
+              onClick={() => setAccent(a.id)}
+            >
+              {accent === a.id && <Check className="size-4 text-white" />}
+            </button>
+          ))}
+        </div>
       </DropdownMenuContent>
     </DropdownMenu>
   );

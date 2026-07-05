@@ -29,8 +29,18 @@ const base = (type: ElementType, x: number, y: number): CanvasElement => ({
   data: {},
 });
 
-/** Map a drawing tool to the element it creates while dragging. */
-export const shapeForTool = (tool: Tool, x: number, y: number): CanvasElement | null => {
+interface DrawPreset {
+  stroke: string;
+  strokeWidth: number;
+}
+
+/**
+ * Map a drawing tool to the element it creates while dragging.
+ * `preset` carries the user's pencil/highlighter color and weight.
+ * (The brush is a paint tool — it recolors existing elements and
+ * creates nothing, so it has no case here.)
+ */
+export const shapeForTool = (tool: Tool, x: number, y: number, preset: DrawPreset): CanvasElement | null => {
   switch (tool) {
     case 'rect':
     case 'ellipse':
@@ -41,18 +51,20 @@ export const shapeForTool = (tool: Tool, x: number, y: number): CanvasElement | 
     case 'arrow':
       return { ...base(tool, x, y), data: { points: [0, 0, 0, 0] } };
     case 'pencil':
-      return { ...base('draw', x, y), data: { points: [0, 0] } };
-    case 'brush':
       return {
         ...base('draw', x, y),
-        style: { ...DEFAULT_STYLE, strokeWidth: 6 },
+        style: { ...DEFAULT_STYLE, stroke: preset.stroke, strokeWidth: preset.strokeWidth },
         data: { points: [0, 0] },
       };
     case 'highlighter':
       return {
         ...base('draw', x, y),
         opacity: 0.4,
-        style: { ...DEFAULT_STYLE, stroke: '#facc15', strokeWidth: 14 },
+        style: {
+          ...DEFAULT_STYLE,
+          stroke: preset.stroke,
+          strokeWidth: Math.max(10, preset.strokeWidth * 3),
+        },
         data: { points: [0, 0] },
       };
     default:

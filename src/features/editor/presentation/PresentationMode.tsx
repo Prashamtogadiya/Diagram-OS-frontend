@@ -78,7 +78,7 @@ export function PresentationMode({ onExit }: Props) {
       if (e.key === 'ArrowRight' || e.key === ' ') go(1);
       else if (e.key === 'ArrowLeft') go(-1);
       else if (e.key === 'Escape') onExit();
-      else if (e.key.toLowerCase() === 'n') setNotesOpen((v) => !v);
+      else if (e.key?.toLowerCase() === 'n') setNotesOpen((v) => !v);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);

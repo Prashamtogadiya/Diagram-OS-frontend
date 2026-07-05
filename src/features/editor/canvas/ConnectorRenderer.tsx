@@ -49,8 +49,23 @@ function ConnectorRendererInner({ connector, from, to, onPointerDown }: Props) {
   const end = anchorToward(to, fromCenter);
 
   const meta = kindMeta(connector.data.kind);
-  const midX = (start.x + end.x) / 2;
-  const midY = (start.y + end.y) / 2;
+
+  // n8n-style routing: a cubic bezier whose control handles extend along
+  // the dominant axis, giving a smooth S-curve instead of a straight line.
+  const dx = end.x - start.x;
+  const dy = end.y - start.y;
+  const reach = Math.min(140, Math.max(40, Math.hypot(dx, dy) * 0.4));
+  const horizontal = Math.abs(dx) >= Math.abs(dy);
+  const c1 = horizontal
+    ? { x: start.x + Math.sign(dx || 1) * reach, y: start.y }
+    : { x: start.x, y: start.y + Math.sign(dy || 1) * reach };
+  const c2 = horizontal
+    ? { x: end.x - Math.sign(dx || 1) * reach, y: end.y }
+    : { x: end.x, y: end.y - Math.sign(dy || 1) * reach };
+
+  // Label sits on the true curve midpoint: B(0.5) = (P0 + 3C1 + 3C2 + P3) / 8.
+  const midX = (start.x + 3 * c1.x + 3 * c2.x + end.x) / 8;
+  const midY = (start.y + 3 * c1.y + 3 * c2.y + end.y) / 8;
   const labelWidth = meta.label.length * 6.6 + 16;
 
   return (
@@ -58,7 +73,8 @@ function ConnectorRendererInner({ connector, from, to, onPointerDown }: Props) {
       <Arrow
         ref={arrowRef}
         id={connector.id}
-        points={[start.x, start.y, end.x, end.y]}
+        bezier
+        points={[start.x, start.y, c1.x, c1.y, c2.x, c2.y, end.x, end.y]}
         stroke={meta.color}
         fill={meta.color}
         strokeWidth={connector.style.strokeWidth}

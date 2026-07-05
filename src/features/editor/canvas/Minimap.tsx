@@ -26,11 +26,23 @@ export function Minimap() {
       height: bounds.height + pad * 2,
     };
     const k = Math.min(MAP_W / world.width, MAP_H / world.height);
-    return { all, world, k };
+
+    // Element rects only depend on the scene — prebuilt here so panning
+    // (which re-renders for the camera rect) doesn't rebuild them all.
+    const rects = all.map((el) => {
+      const b = elementBounds(el);
+      return (
+        <rect key={el.id} x={(b.x - world.x) * k} y={(b.y - world.y) * k}
+          width={Math.max(2, b.width * k)} height={Math.max(2, b.height * k)}
+          rx={1} fill={el.style.stroke === 'transparent' ? '#94a3b8' : el.style.stroke}
+          opacity={0.6} />
+      );
+    });
+    return { world, k, rects };
   }, [elements]);
 
   if (!scene) return null;
-  const { all, world, k } = scene;
+  const { world, k, rects } = scene;
 
   const project = (wx: number, wy: number) => ({
     x: (wx - world.x) * k,
@@ -56,16 +68,7 @@ export function Minimap() {
   return (
     <div className="glass absolute bottom-4 right-4 z-10 hidden rounded-lg p-1.5 md:block">
       <svg width={MAP_W} height={MAP_H} onMouseDown={jumpTo} className="cursor-pointer">
-        {all.map((el) => {
-          const b = elementBounds(el);
-          const p = project(b.x, b.y);
-          return (
-            <rect key={el.id} x={p.x} y={p.y}
-              width={Math.max(2, b.width * k)} height={Math.max(2, b.height * k)}
-              rx={1} fill={el.style.stroke === 'transparent' ? '#94a3b8' : el.style.stroke}
-              opacity={0.6} />
-          );
-        })}
+        {rects}
         <rect x={viewPos.x} y={viewPos.y} width={viewW * k} height={viewH * k}
           fill="rgba(99,102,241,0.1)" stroke="#6366f1" strokeWidth={1.5} rx={2} />
       </svg>

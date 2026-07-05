@@ -31,6 +31,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { ThemeMenu } from '@/features/dashboard/TopNav';
 import { apiErrorMessage } from '@/services/api/client';
 import { boardsApi } from '@/services/api/boards.api';
 import type { Board } from '@/types/api';
@@ -160,6 +161,8 @@ export function EditorTopBar({ board, stageRef, onPresent }: Props) {
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+
+        <ThemeMenu />
 
         <Button size="sm" onClick={onPresent}>
           <Play /> Present

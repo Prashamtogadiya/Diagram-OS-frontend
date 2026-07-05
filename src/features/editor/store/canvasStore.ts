@@ -57,6 +57,8 @@ interface CanvasState {
   viewport: Viewport;
   gridVisible: boolean;
   snapToGrid: boolean;
+  /** Color + weight applied by the pencil/highlighter/paint tools. */
+  drawPreset: { stroke: string; strokeWidth: number };
   isDirty: boolean;
   collaborators: Collaborator[];
   clipboard: CanvasElement[];
@@ -101,6 +103,7 @@ interface CanvasState {
   setViewport: (viewport: Viewport) => void;
   toggleGrid: () => void;
   toggleSnap: () => void;
+  setDrawPreset: (patch: Partial<CanvasState['drawPreset']>) => void;
 
   // Presence
   setCollaborators: (collaborators: Collaborator[]) => void;
@@ -138,6 +141,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
     viewport: { x: 0, y: 0, scale: 1 },
     gridVisible: true,
     snapToGrid: false,
+    drawPreset: { stroke: '#6366f1', strokeWidth: 3 },
     isDirty: false,
     collaborators: [],
     clipboard: [],
@@ -308,6 +312,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
     setViewport: (viewport) => set({ viewport }),
     toggleGrid: () => set({ gridVisible: !get().gridVisible }),
     toggleSnap: () => set({ snapToGrid: !get().snapToGrid }),
+    setDrawPreset: (patch) => set({ drawPreset: { ...get().drawPreset, ...patch } }),
 
     setCollaborators: (collaborators) => set({ collaborators }),
     removeCollaborator: (socketId) =>

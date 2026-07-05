@@ -4,9 +4,9 @@
  */
 import { Lock, LockOpen, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
 import { useCanvasStore } from '../store/canvasStore';
+import { elementBounds } from '../utils/geometry';
 import type { CanvasElement } from '@/types/element';
 
 const labelFor = (el: CanvasElement): string =>
@@ -15,12 +15,23 @@ const labelFor = (el: CanvasElement): string =>
 export function LayersPanel() {
   const elements = useCanvasStore((s) => s.elements);
   const selectedIds = useCanvasStore((s) => s.selectedIds);
-  const { setSelection, setLocked, deleteElements } = useCanvasStore.getState();
+  const { setSelection, setLocked, deleteElements, setViewport } = useCanvasStore.getState();
 
   const ordered = Object.values(elements).sort((a, b) => b.zIndex - a.zIndex);
 
+  /** Double-click: pan the camera so the element sits at screen center. */
+  const jumpTo = (el: CanvasElement): void => {
+    const { scale } = useCanvasStore.getState().viewport;
+    const b = elementBounds(el);
+    setViewport({
+      x: window.innerWidth / 2 - (b.x + b.width / 2) * scale,
+      y: window.innerHeight / 2 - (b.y + b.height / 2) * scale,
+      scale,
+    });
+  };
+
   return (
-    <ScrollArea className="h-full">
+    <div className="h-full overflow-y-auto overscroll-contain scrollbar-thin">
       <div className="space-y-0.5 p-3">
         {ordered.length === 0 && (
           <p className="py-8 text-center text-xs text-muted-foreground">Canvas is empty</p>
@@ -33,6 +44,8 @@ export function LayersPanel() {
               selectedIds.includes(el.id) ? 'bg-primary/10 text-primary' : 'hover:bg-accent',
             )}
             onClick={() => setSelection([el.id])}
+            onDoubleClick={() => jumpTo(el)}
+            title="Double-click to jump to element"
           >
             <span className="size-2 shrink-0 rounded-full" style={{ background: el.style.stroke === 'transparent' ? '#94a3b8' : el.style.stroke }} />
             <span className="flex-1 truncate">{labelFor(el)}</span>
@@ -50,6 +63,6 @@ export function LayersPanel() {
           </div>
         ))}
       </div>
-    </ScrollArea>
+    </div>
   );
 }
