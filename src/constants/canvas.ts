@@ -9,6 +9,9 @@ export const ZOOM_STEP = 1.1;
 /** Padding applied around content when exporting / zoom-to-fit. */
 export const CONTENT_PADDING = 80;
 
+/** Inner padding of standalone text elements (canvas + inline editor). */
+export const TEXT_PADDING = 8;
+
 /** Default style applied to newly created elements. */
 export const DEFAULT_STYLE = {
   stroke: '#6366f1',

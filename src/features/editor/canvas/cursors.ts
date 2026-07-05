@@ -14,7 +14,9 @@ const PAINT_BUCKET = `<svg xmlns="http://www.w3.org/2000/svg" width="20" height=
 
 const HIGHLIGHTER_DOT = `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7" fill="rgba(250,204,21,0.75)" stroke="#a16207" stroke-width="1.4"/></svg>`;
 
-const ERASER_BOX = `<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 18 18"><rect x="2" y="2" width="14" height="14" rx="3.5" fill="white" stroke="#1e293b" stroke-width="1.6"/></svg>`;
+// Excalidraw-style eraser: a tilted two-tone rubber with a rounded body
+// and a darker ferrule band, outlined so it reads on any canvas color.
+const ERASER = `<svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 26 26"><g transform="rotate(-38 13 13)"><rect x="5" y="8.5" width="16" height="9" rx="2.6" fill="#f8fafc" stroke="#1e293b" stroke-width="1.5"/><path d="M13 8.5v9" stroke="#1e293b" stroke-width="1.2"/><rect x="5" y="8.5" width="8" height="9" rx="2.6" fill="#fda4af" stroke="#1e293b" stroke-width="1.5"/></g></svg>`;
 
 const ROTATE_ARROW = `<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><g stroke="white" stroke-width="5"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></g><g stroke="#1e293b" stroke-width="2.2"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></g></svg>`;
 
@@ -34,7 +36,7 @@ export const cursorForTool = (tool: Tool): string => {
     case 'highlighter':
       return svgCursor(HIGHLIGHTER_DOT, 10, 10, 'crosshair');
     case 'eraser':
-      return svgCursor(ERASER_BOX, 9, 9, 'cell');
+      return svgCursor(ERASER, 8, 18, 'cell');
     case 'text':
       return 'text';
     case 'connector':

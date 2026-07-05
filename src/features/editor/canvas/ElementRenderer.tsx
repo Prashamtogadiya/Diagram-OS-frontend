@@ -8,6 +8,7 @@ import { Rect, Ellipse, Line, Arrow, Text, Group, Image as KonvaImage } from 're
 import type Konva from 'konva';
 import type { KonvaEventObject } from 'konva/lib/Node';
 import { libraryItem } from '@/constants/library';
+import { TEXT_PADDING } from '@/constants/canvas';
 import { useImage } from './useImage';
 import type { CanvasElement } from '@/types/element';
 
@@ -23,18 +24,20 @@ interface Props {
   element: CanvasElement;
   draggable: boolean;
   handlers: ElementHandlers;
+  /** Eraser preview: element is marked for deletion, render it faded. */
+  dimmed?: boolean;
 }
 
 const dashFor = (style: CanvasElement['style']): number[] | undefined =>
   style.strokeStyle === 'dashed' ? [10, 6] : style.strokeStyle === 'dotted' ? [2, 5] : undefined;
 
 /** Konva props shared by every element type. */
-const commonProps = (el: CanvasElement, draggable: boolean, handlers: ElementHandlers) => ({
+const commonProps = (el: CanvasElement, draggable: boolean, handlers: ElementHandlers, dimmed = false) => ({
   id: el.id,
   x: el.x,
   y: el.y,
   rotation: el.rotation,
-  opacity: el.opacity,
+  opacity: dimmed ? el.opacity * 0.3 : el.opacity,
   draggable: draggable && !el.locked,
   perfectDrawEnabled: false,
   onPointerDown: (e: KonvaEventObject<PointerEvent>) => handlers.onPointerDown(el, e),
@@ -45,11 +48,11 @@ const commonProps = (el: CanvasElement, draggable: boolean, handlers: ElementHan
   onDragEnd: (e: KonvaEventObject<DragEvent>) => handlers.onDragEnd(el, e.target),
 });
 
-const ImageElement = ({ element, draggable, handlers }: Props) => {
+const ImageElement = ({ element, draggable, handlers, dimmed }: Props) => {
   const image = useImage(element.data.src);
   return (
     <KonvaImage
-      {...commonProps(element, draggable, handlers)}
+      {...commonProps(element, draggable, handlers, dimmed)}
       image={image ?? undefined}
       width={element.width}
       height={element.height}
@@ -63,9 +66,9 @@ const ImageElement = ({ element, draggable, handlers }: Props) => {
 const ROW_HEIGHT = 26;
 const TABLE_HEADER = 32;
 
-function ElementRendererInner({ element: el, draggable, handlers }: Props) {
+function ElementRendererInner({ element: el, draggable, handlers, dimmed }: Props) {
   const { style } = el;
-  const common = commonProps(el, draggable, handlers);
+  const common = commonProps(el, draggable, handlers, dimmed);
   const stroke = style.stroke;
   const fill = style.fill === 'transparent' ? undefined : style.fill;
   // Zero-alpha fill instead of none: Konva only hit-tests filled area when
@@ -145,7 +148,7 @@ function ElementRendererInner({ element: el, draggable, handlers }: Props) {
       return (
         <Text {...common} text={el.data.text || 'Text'} fontSize={style.fontSize}
           fontFamily="Inter" fill={stroke === 'transparent' ? '#64748b' : stroke}
-          width={Math.max(el.width, 40)} />
+          width={Math.max(el.width, 40)} padding={TEXT_PADDING} lineHeight={1.25} />
       );
 
     case 'sticky':

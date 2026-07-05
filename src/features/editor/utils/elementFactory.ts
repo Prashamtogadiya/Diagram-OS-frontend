@@ -75,7 +75,7 @@ export const shapeForTool = (tool: Tool, x: number, y: number, preset: DrawPrese
 export const createText = (x: number, y: number): CanvasElement => ({
   ...base('text', x, y),
   width: 200,
-  height: 28,
+  height: 36,
   style: { ...DEFAULT_STYLE, stroke: 'transparent', fill: 'currentColor' },
   data: { text: '' },
 });

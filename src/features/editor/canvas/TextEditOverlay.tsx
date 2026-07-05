@@ -14,6 +14,7 @@
  *   with its content, so editing feels in-place rather than in a box.
  */
 import { useEffect, useRef, useState } from 'react';
+import { TEXT_PADDING } from '@/constants/canvas';
 import { useCanvasStore } from '../store/canvasStore';
 import type { CanvasElement } from '@/types/element';
 
@@ -121,7 +122,7 @@ export function TextEditOverlay() {
         minHeight: isText ? height : undefined,
         fontSize: element.style.fontSize * scale,
         lineHeight: isCode ? 1.5 : 1.25,
-        padding: isText ? 0 : `${6 * Math.max(0.6, scale)}px`,
+        padding: isText ? `${TEXT_PADDING * scale}px` : `${6 * Math.max(0.6, scale)}px`,
         color: textColor,
         ...(isCode ? { background: '#0f172a' } : {}),
         ...(isSticky ? { background: element.style.fill, boxShadow: '0 8px 24px rgb(0 0 0 / 0.2)' } : {}),

@@ -9,7 +9,7 @@
  * lives in the canvas store.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Layer, Line, Rect, Stage, Transformer } from 'react-konva';
+import { Arrow, Layer, Line, Rect, Stage, Transformer } from 'react-konva';
 import type Konva from 'konva';
 import type { KonvaEventObject } from 'konva/lib/Node';
 import { MAX_SCALE, MIN_SCALE, ZOOM_STEP } from '@/constants/canvas';
@@ -24,7 +24,7 @@ import {
   createText,
   shapeForTool,
 } from '../utils/elementFactory';
-import { elementBounds, rectsIntersect, snap, toWorld, type Rect as RectT } from '../utils/geometry';
+import { anchorToward, elementBounds, rectsIntersect, snap, toWorld, type Rect as RectT } from '../utils/geometry';
 import { beautifyStroke } from '../utils/strokeBeautify';
 import { convertSelectionToText } from '../utils/handwritingToText';
 import { ElementRenderer, type ElementHandlers } from './ElementRenderer';
@@ -66,6 +66,13 @@ export function CanvasStage({ readOnly, stageRef }: CanvasStageProps) {
   const [pendingFrom, setPendingFrom] = useState<string | null>(null);
   const [spaceDown, setSpaceDown] = useState(false);
   const [convertingInk, setConvertingInk] = useState(false);
+  // Connector authoring: live wire from the pending source to the cursor,
+  // plus the element currently under the cursor (snap + highlight target).
+  const [connectCursor, setConnectCursor] = useState<{ x: number; y: number } | null>(null);
+  const [connectTarget, setConnectTarget] = useState<string | null>(null);
+  // Eraser: ids swept this stroke, faded then removed in one commit on up.
+  const eraseIdsRef = useRef<Set<string>>(new Set());
+  const [eraseIds, setEraseIds] = useState<Set<string>>(new Set());
 
   const elements = useCanvasStore((s) => s.elements);
   const selectedIds = useCanvasStore((s) => s.selectedIds);
@@ -121,6 +128,23 @@ export function CanvasStage({ readOnly, stageRef }: CanvasStageProps) {
     };
   }, []);
 
+  // Switching tools abandons any in-progress connector wire or eraser
+  // sweep so stale previews never linger. Resetting transient UI state on
+  // an external (tool) change is exactly what this effect is for.
+  useEffect(() => {
+    /* eslint-disable react-hooks/set-state-in-effect */
+    if (tool !== 'connector') {
+      setPendingFrom(null);
+      setConnectCursor(null);
+      setConnectTarget(null);
+    }
+    if (tool !== 'eraser' && eraseIdsRef.current.size > 0) {
+      eraseIdsRef.current = new Set();
+      setEraseIds(new Set());
+    }
+    /* eslint-enable react-hooks/set-state-in-effect */
+  }, [tool]);
+
   // ── Camera ──────────────────────────────────────────────
   // Wheel events fire far faster than frames (trackpads: 100+/s). Deltas
   // accumulate and apply once per animation frame — one store update, one
@@ -170,10 +194,30 @@ export function CanvasStage({ readOnly, stageRef }: CanvasStageProps) {
     return toWorld(useCanvasStore.getState().viewport, pointer.x, pointer.y);
   }, []);
 
+  // Resolve the element id under a Konva event target (walks up to the
+  // nearest node carrying an element id; null over empty canvas).
+  const elementIdFromTarget = useCallback((target: Konva.Node): string | null => {
+    let node: Konva.Node | null = target === stageRef.current ? null : target;
+    while (node && !node.id()) node = node.getParent();
+    const id = node?.id();
+    return id && useCanvasStore.getState().elements[id] ? id : null;
+  }, []);
+
   // ── Stage (empty space) interactions ────────────────────
   const handleStagePointerDown = useCallback(
     (e: KonvaEventObject<PointerEvent>) => {
       if (readOnly || isPanTool) return;
+      // Connector authoring is click-on-element only; a click on empty
+      // canvas cancels an in-progress wire (element clicks are handled in
+      // handleElementPointerDown).
+      if (tool === 'connector') {
+        if (e.target === stageRef.current) {
+          setPendingFrom(null);
+          setConnectCursor(null);
+          setConnectTarget(null);
+        }
+        return;
+      }
       // Selection only starts on empty canvas; drawing tools start anywhere.
       if (tool === 'select' && e.target !== stageRef.current) return;
       const point = worldPointer();
@@ -233,12 +277,25 @@ export function CanvasStage({ readOnly, stageRef }: CanvasStageProps) {
       }
     }
 
-    // Drag-erase: hold the button and sweep across elements.
+    // Connector authoring: run a live wire from the pending source to the
+    // cursor, snapping/highlighting whatever element sits under it.
+    if (tool === 'connector') {
+      if (pendingFrom) {
+        setConnectCursor(point);
+        const id = elementIdFromTarget(e.target);
+        setConnectTarget(id && id !== pendingFrom ? id : null);
+      }
+      return;
+    }
+
+    // Drag-erase (Excalidraw-style): sweeping marks elements as faded;
+    // they're removed together on pointer-up so undo restores the batch.
     if (tool === 'eraser' && !readOnly && e.evt.buttons === 1) {
-      let node: Konva.Node | null = e.target === stageRef.current ? null : e.target;
-      while (node && !node.id()) node = node.getParent();
-      const id = node?.id();
-      if (id && useCanvasStore.getState().elements[id]) deleteElements([id]);
+      const id = elementIdFromTarget(e.target);
+      if (id && !eraseIdsRef.current.has(id)) {
+        eraseIdsRef.current.add(id);
+        setEraseIds(new Set(eraseIdsRef.current));
+      }
       return;
     }
 
@@ -274,9 +331,19 @@ export function CanvasStage({ readOnly, stageRef }: CanvasStageProps) {
         { skipHistory: true },
       );
     }
-  }, [marquee, tool, readOnly, snapEnabled, worldPointer, updateElements, deleteElements]);
+  }, [marquee, tool, readOnly, snapEnabled, worldPointer, updateElements, pendingFrom, elementIdFromTarget]);
 
   const handleStagePointerUp = useCallback(() => {
+    // Commit an eraser sweep as one deletion (one history entry, one
+    // broadcast to collaborators).
+    if (eraseIdsRef.current.size > 0) {
+      const ids = [...eraseIdsRef.current];
+      eraseIdsRef.current = new Set();
+      setEraseIds(new Set());
+      deleteElements(ids);
+      return;
+    }
+
     if (marquee) {
       const box: RectT = {
         x: Math.min(marquee.x, marquee.x + marquee.width),
@@ -392,7 +459,7 @@ export function CanvasStage({ readOnly, stageRef }: CanvasStageProps) {
       setSelection([drawing.id]);
       setTool('select');
     }
-  }, [marquee, setSelection, setTool, setEditingId, updateElements]);
+  }, [marquee, setSelection, setTool, setEditingId, updateElements, deleteElements]);
 
   // ── Element interactions ────────────────────────────────
   const handleElementPointerDown = useCallback(
@@ -400,7 +467,13 @@ export function CanvasStage({ readOnly, stageRef }: CanvasStageProps) {
       if (readOnly) return;
 
       if (tool === 'eraser') {
-        deleteElements([el.id]);
+        // Mark for deletion; the stroke commits on pointer-up (works for a
+        // single click too, which fires a pointer-up right after).
+        e.cancelBubble = true;
+        if (!eraseIdsRef.current.has(el.id)) {
+          eraseIdsRef.current.add(el.id);
+          setEraseIds(new Set(eraseIdsRef.current));
+        }
         return;
       }
 
@@ -425,10 +498,19 @@ export function CanvasStage({ readOnly, stageRef }: CanvasStageProps) {
         e.cancelBubble = true;
         if (!pendingFrom) {
           setPendingFrom(el.id);
+          setConnectCursor(null);
+          setConnectTarget(null);
         } else if (pendingFrom !== el.id) {
-          upsertElements([createConnector(pendingFrom, el.id)]);
+          const connector = createConnector(pendingFrom, el.id);
+          upsertElements([connector]);
+          // Clear the in-progress wire, then drop into select with the new
+          // connector selected so the StylePanel (protocol, animate, style)
+          // opens right away.
           setPendingFrom(null);
+          setConnectCursor(null);
+          setConnectTarget(null);
           setTool('select');
+          setSelection([connector.id]);
         }
         return;
       }
@@ -450,7 +532,7 @@ export function CanvasStage({ readOnly, stageRef }: CanvasStageProps) {
         setSelection(groupIds);
       }
     },
-    [tool, readOnly, pendingFrom, deleteElements, upsertElements, setSelection, setTool],
+    [tool, readOnly, pendingFrom, upsertElements, setSelection, setTool],
   );
 
   const handleDblClick = useCallback(
@@ -648,6 +730,41 @@ export function CanvasStage({ readOnly, stageRef }: CanvasStageProps) {
   const sizing = drawingRef.current ? elements[drawingRef.current.id] : undefined;
   const textPreview = sizing?.type === 'text' ? sizing : null;
 
+  // Live connector wire: bezier from the pending source's border to the
+  // cursor (or, when hovering a valid target, to that element's border).
+  const connectPreview = useMemo(() => {
+    if (tool !== 'connector' || !pendingFrom) return null;
+    const fromEl = elements[pendingFrom];
+    if (!fromEl) return null;
+    const targetEl = connectTarget ? elements[connectTarget] : undefined;
+    const fromB = elementBounds(fromEl);
+    const fromCenter = { x: fromB.x + fromB.width / 2, y: fromB.y + fromB.height / 2 };
+    const endCenter = targetEl
+      ? (() => {
+          const tb = elementBounds(targetEl);
+          return { x: tb.x + tb.width / 2, y: tb.y + tb.height / 2 };
+        })()
+      : connectCursor;
+    if (!endCenter) return null;
+    const start = anchorToward(fromEl, endCenter);
+    const end = targetEl ? anchorToward(targetEl, fromCenter) : endCenter;
+    const dx = end.x - start.x;
+    const dy = end.y - start.y;
+    const reach = Math.min(140, Math.max(40, Math.hypot(dx, dy) * 0.4));
+    const horizontal = Math.abs(dx) >= Math.abs(dy);
+    const c1 = horizontal
+      ? { x: start.x + Math.sign(dx || 1) * reach, y: start.y }
+      : { x: start.x, y: start.y + Math.sign(dy || 1) * reach };
+    const c2 = horizontal
+      ? { x: end.x - Math.sign(dx || 1) * reach, y: end.y }
+      : { x: end.x, y: end.y - Math.sign(dy || 1) * reach };
+    return {
+      points: [start.x, start.y, c1.x, c1.y, c2.x, c2.y, end.x, end.y],
+      source: fromB,
+      target: targetEl ? elementBounds(targetEl) : null,
+    };
+  }, [tool, pendingFrom, connectTarget, connectCursor, elements]);
+
   const cursorClass = isPanTool ? 'cursor-grab active:cursor-grabbing' : '';
   // Elements only capture pointer events for tools that target them —
   // otherwise (pencil/brush/shapes/…) strokes must start on top of
@@ -698,12 +815,30 @@ export function CanvasStage({ readOnly, stageRef }: CanvasStageProps) {
             // is transparent, so both would show at once).
             el.id === editingId && el.type === 'text' ? null : (
               <ElementRenderer key={el.id} element={el} handlers={handlers}
-                draggable={tool === 'select' && !readOnly} />
+                draggable={tool === 'select' && !readOnly}
+                dimmed={eraseIds.has(el.id)} />
             ),
           )}
         </Layer>
 
         <Layer listening={tool === 'select'}>
+          {connectPreview && (
+            <>
+              <Rect x={connectPreview.source.x} y={connectPreview.source.y}
+                width={connectPreview.source.width} height={connectPreview.source.height}
+                stroke={accentColor} strokeWidth={1.5 / viewport.scale} cornerRadius={6}
+                dash={[6, 4]} listening={false} />
+              {connectPreview.target && (
+                <Rect x={connectPreview.target.x} y={connectPreview.target.y}
+                  width={connectPreview.target.width} height={connectPreview.target.height}
+                  stroke={accentColor} fill={accentColor} opacity={0.12}
+                  strokeWidth={2 / viewport.scale} cornerRadius={6} listening={false} />
+              )}
+              <Arrow bezier points={connectPreview.points} stroke={accentColor} fill={accentColor}
+                strokeWidth={2 / viewport.scale} dash={[8, 6]} pointerLength={10} pointerWidth={9}
+                opacity={0.9} listening={false} />
+            </>
+          )}
           {marquee && (
             <>
               <Rect x={marquee.x} y={marquee.y} width={marquee.width} height={marquee.height}

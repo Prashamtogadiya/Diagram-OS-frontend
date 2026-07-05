@@ -13,7 +13,7 @@
  * keeps the ink's position, size (font scaled to the ink bbox) and color.
  */
 import { toast } from 'sonner';
-import { DEFAULT_STYLE } from '@/constants/canvas';
+import { DEFAULT_STYLE, TEXT_PADDING } from '@/constants/canvas';
 import type { CanvasElement } from '@/types/element';
 import { useCanvasStore } from '../store/canvasStore';
 import { createText } from './elementFactory';
@@ -145,9 +145,9 @@ export const convertSelectionToText = async (): Promise<ConvertOutcome> => {
   const fontSize = Math.min(160, Math.max(12, Math.round(bboxH * 0.85)));
   const color = inkEls[0].style.stroke;
   const textEl: CanvasElement = {
-    ...createText(minX, minY),
-    width: Math.ceil(measureText(text, fontSize) + fontSize * 0.25),
-    height: Math.ceil(fontSize * 1.3),
+    ...createText(minX - TEXT_PADDING, minY - TEXT_PADDING),
+    width: Math.ceil(measureText(text, fontSize) + fontSize * 0.25 + TEXT_PADDING * 2),
+    height: Math.ceil(fontSize * 1.3 + TEXT_PADDING * 2),
     style: { ...DEFAULT_STYLE, stroke: color, fill: 'transparent', fontSize },
     data: { text },
   };
