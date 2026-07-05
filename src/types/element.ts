@@ -27,6 +27,10 @@ export interface ElementStyle {
   strokeWidth: number;
   strokeStyle: 'solid' | 'dashed' | 'dotted';
   fontSize: number;
+  /** Text font family (text/sticky). Defaults to Inter when absent. */
+  fontFamily?: string;
+  /** Text horizontal alignment (text/sticky). Defaults to center. */
+  align?: 'left' | 'center' | 'right';
   cornerRadius: number;
 }
 
@@ -60,7 +64,7 @@ export interface TableColumn {
  * - text/sticky/code/frame/node: `text` / `label`
  * - code: `language`
  * - image: `src`
- * - node: `iconKey` (system-design library id)
+ * - node: `iconKey` (library id), `label` (heading), `badge` (glyph override)
  * - table: `tableName`, `columns`
  * - connector: `from`, `to` (element ids), `kind`, `animated`
  * - frame: `notes` (presenter notes)
@@ -72,6 +76,8 @@ export interface ElementData {
   language?: string;
   src?: string;
   iconKey?: string;
+  /** Node glyph override (defaults to the library item's badge). */
+  badge?: string;
   tableName?: string;
   columns?: TableColumn[];
   from?: string;

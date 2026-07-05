@@ -147,7 +147,8 @@ function ElementRendererInner({ element: el, draggable, handlers, dimmed }: Prop
     case 'text':
       return (
         <Text {...common} text={el.data.text || 'Text'} fontSize={style.fontSize}
-          fontFamily="Inter" fill={stroke === 'transparent' ? '#64748b' : stroke}
+          fontFamily={style.fontFamily || 'Inter'} align={style.align ?? 'center'}
+          fill={stroke === 'transparent' ? '#64748b' : stroke}
           width={Math.max(el.width, 40)} padding={TEXT_PADDING} lineHeight={1.25} />
       );
 
@@ -157,7 +158,8 @@ function ElementRendererInner({ element: el, draggable, handlers, dimmed }: Prop
           <Rect width={el.width} height={el.height} fill={style.fill} cornerRadius={6}
             shadowForStrokeEnabled={false} perfectDrawEnabled={false} shadowColor="black" shadowBlur={12} shadowOpacity={0.18} shadowOffsetY={4} />
           <Text text={el.data.text || 'Double-click to edit'} fontSize={style.fontSize}
-            fontFamily="Inter" fill="#1e293b" width={el.width - 20} height={el.height - 20}
+            fontFamily={style.fontFamily || 'Inter'} align={style.align ?? 'center'}
+            fill="#1e293b" width={el.width - 20} height={el.height - 20}
             x={10} y={10} wrap="word" />
         </Group>
       );
@@ -177,10 +179,13 @@ function ElementRendererInner({ element: el, draggable, handlers, dimmed }: Prop
       return <ImageElement element={el} draggable={draggable} handlers={handlers} />;
 
     case 'code':
+      // Body wraps within the inner width and truncates (ellipsis) to the
+      // card height, so long lines / tall code never spill outside.
       return (
         <Group {...common}>
           <Rect width={el.width} height={el.height} fill="#0f172a" cornerRadius={10}
-            stroke={stroke} strokeWidth={1} shadowForStrokeEnabled={false} perfectDrawEnabled={false} shadowColor="black" shadowBlur={16}
+            stroke={stroke === 'transparent' ? '#334155' : stroke} strokeWidth={Math.max(1, style.strokeWidth - 1)}
+            shadowForStrokeEnabled={false} perfectDrawEnabled={false} shadowColor="black" shadowBlur={16}
             shadowOpacity={0.25} shadowOffsetY={6} />
           <Rect width={el.width} height={30} fill="#1e293b" cornerRadius={[10, 10, 0, 0]} />
           {[0, 1, 2].map((i) => (
@@ -188,16 +193,20 @@ function ElementRendererInner({ element: el, draggable, handlers, dimmed }: Prop
               fill={['#f87171', '#fbbf24', '#34d399'][i]} />
           ))}
           <Text text={el.data.language ?? 'code'} fontSize={11} fontFamily="JetBrains Mono"
-            fill="#94a3b8" x={el.width - 80} y={10} width={70} align="right" />
+            fill="#94a3b8" x={el.width - 90} y={10} width={80} align="right" wrap="none" ellipsis />
           <Text text={el.data.text ?? ''} fontSize={style.fontSize} fontFamily="JetBrains Mono"
             fill="#e2e8f0" x={14} y={42} width={el.width - 28} height={el.height - 54}
-            wrap="none" lineHeight={1.5} />
+            wrap="word" ellipsis lineHeight={1.5} />
         </Group>
       );
 
     case 'node': {
       const item = libraryItem(el.data.iconKey ?? '');
-      const color = item?.color ?? stroke;
+      // Accent follows the editable stroke color (seeded from the library
+      // item at creation), so recoloring in the style panel takes effect.
+      const color = stroke && stroke !== 'transparent' ? stroke : (item?.color ?? '#6366f1');
+      const badge = el.data.badge ?? item?.badge ?? '?';
+      const label = el.data.label ?? item?.label ?? '';
       // Typography follows the card size (base design: 150×90 → 20/12px),
       // so resizing an S3/api/db node scales its badge and label with it.
       const unit = Math.min(el.width, el.height);
@@ -208,11 +217,13 @@ function ElementRendererInner({ element: el, draggable, handlers, dimmed }: Prop
           <Rect width={el.width} height={el.height} fill={fill ?? `${color}14`} stroke={color}
             strokeWidth={style.strokeWidth} cornerRadius={12}
             shadowForStrokeEnabled={false} perfectDrawEnabled={false} shadowColor={color} shadowBlur={10} shadowOpacity={0.15} />
-          <Text text={item?.badge ?? '?'} fontSize={badgeSize} fontFamily="JetBrains Mono"
-            fontStyle="bold" fill={color} width={el.width} align="center"
+          <Text text={badge} fontSize={badgeSize} fontFamily="JetBrains Mono"
+            fontStyle="bold" fill={color} width={el.width - 12} x={6} align="center" wrap="none" ellipsis
             y={el.height / 2 - badgeSize - 4} />
-          <Text text={el.data.label ?? item?.label ?? ''} fontSize={labelSize} fontFamily="Inter"
-            fill={color} width={el.width} align="center" y={el.height / 2 + 6} />
+          <Text text={label} fontSize={labelSize} fontFamily="Inter"
+            fill={color} width={el.width - 12} x={6} align="center" wrap="word" ellipsis
+            height={Math.max(labelSize, el.height / 2 - 8)}
+            y={el.height / 2 + 6} />
         </Group>
       );
     }

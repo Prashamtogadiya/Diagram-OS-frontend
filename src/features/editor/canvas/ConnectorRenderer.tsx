@@ -49,6 +49,8 @@ function ConnectorRendererInner({ connector, from, to, onPointerDown }: Props) {
   const end = anchorToward(to, fromCenter);
 
   const meta = kindMeta(connector.data.kind);
+  // A custom label overrides the protocol name on the pill.
+  const label = connector.data.label?.trim() || meta.label;
 
   // n8n-style routing: a cubic bezier whose control handles extend along
   // the dominant axis, giving a smooth S-curve instead of a straight line.
@@ -66,7 +68,7 @@ function ConnectorRendererInner({ connector, from, to, onPointerDown }: Props) {
   // Label sits on the true curve midpoint: B(0.5) = (P0 + 3C1 + 3C2 + P3) / 8.
   const midX = (start.x + 3 * c1.x + 3 * c2.x + end.x) / 8;
   const midY = (start.y + 3 * c1.y + 3 * c2.y + end.y) / 8;
-  const labelWidth = meta.label.length * 6.6 + 16;
+  const labelWidth = label.length * 6.6 + 16;
 
   return (
     <Group opacity={connector.opacity}>
@@ -87,7 +89,7 @@ function ConnectorRendererInner({ connector, from, to, onPointerDown }: Props) {
       />
       <Group x={midX - labelWidth / 2} y={midY - 11} onPointerDown={(e) => onPointerDown(connector, e)}>
         <Rect width={labelWidth} height={22} fill={meta.color} cornerRadius={11} opacity={0.92} />
-        <Text text={meta.label} fontSize={11} fontFamily="Inter" fontStyle="bold" fill="white"
+        <Text text={label} fontSize={11} fontFamily="Inter" fontStyle="bold" fill="white"
           width={labelWidth} height={22} align="center" verticalAlign="middle" />
       </Group>
     </Group>

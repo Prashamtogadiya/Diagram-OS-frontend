@@ -12,7 +12,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Arrow, Layer, Line, Rect, Stage, Transformer } from 'react-konva';
 import type Konva from 'konva';
 import type { KonvaEventObject } from 'konva/lib/Node';
-import { MAX_SCALE, MIN_SCALE, ZOOM_STEP } from '@/constants/canvas';
+import { FONT_FAMILIES, MAX_SCALE, MIN_SCALE, ZOOM_STEP } from '@/constants/canvas';
 import { getSocket } from '@/services/socket';
 import type { CanvasElement } from '@/types/element';
 import { useCanvasStore } from '../store/canvasStore';
@@ -128,6 +128,16 @@ export function CanvasStage({ readOnly, stageRef }: CanvasStageProps) {
     };
   }, []);
 
+  // Preload the text fonts, then redraw once they're ready — Konva paints
+  // to canvas and won't re-lay-out text when a webfont arrives late, so a
+  // board saved with a custom font would otherwise show a fallback.
+  useEffect(() => {
+    if (!('fonts' in document)) return;
+    Promise.all(FONT_FAMILIES.map((f) => document.fonts.load(`16px "${f.value}"`)))
+      .then(() => stageRef.current?.batchDraw())
+      .catch(() => {});
+  }, [stageRef]);
+
   // Switching tools abandons any in-progress connector wire or eraser
   // sweep so stale previews never linger. Resetting transient UI state on
   // an external (tool) change is exactly what this effect is for.
@@ -207,6 +217,9 @@ export function CanvasStage({ readOnly, stageRef }: CanvasStageProps) {
   const handleStagePointerDown = useCallback(
     (e: KonvaEventObject<PointerEvent>) => {
       if (readOnly || isPanTool) return;
+      // Right-click is reserved for the context menu — never clear the
+      // selection or start a tool action, or the menu opens on nothing.
+      if (e.evt.button === 2) return;
       // Connector authoring is click-on-element only; a click on empty
       // canvas cancels an in-progress wire (element clicks are handled in
       // handleElementPointerDown).
@@ -465,6 +478,15 @@ export function CanvasStage({ readOnly, stageRef }: CanvasStageProps) {
   const handleElementPointerDown = useCallback(
     (el: CanvasElement, e: KonvaEventObject<PointerEvent>) => {
       if (readOnly) return;
+
+      // Right-click: select the target (so the context menu — e.g. Convert
+      // to text — acts on it) but run no tool action.
+      if (e.evt.button === 2) {
+        if (tool === 'select' && !el.locked && !useCanvasStore.getState().selectedIds.includes(el.id)) {
+          setSelection([el.id]);
+        }
+        return;
+      }
 
       if (tool === 'eraser') {
         // Mark for deletion; the stroke commits on pointer-up (works for a

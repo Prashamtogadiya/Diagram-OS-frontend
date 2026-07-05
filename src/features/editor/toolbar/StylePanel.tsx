@@ -8,7 +8,8 @@
  */
 import { useState } from 'react';
 import {
-  ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Lock, Plus, SendToBack, BringToFront, Trash2, Unlock,
+  AlignCenter, AlignLeft, AlignRight, ArrowDown, ArrowUp, ChevronRight, Copy, Lock, Plus,
+  SendToBack, BringToFront, SlidersHorizontal, Trash2, Unlock,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -17,7 +18,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Separator } from '@/components/ui/separator';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
-import { CODE_LANGUAGES } from '@/constants/canvas';
+import { cn } from '@/lib/utils';
+import { CODE_LANGUAGES, FONT_FAMILIES } from '@/constants/canvas';
 import { CONNECTOR_KINDS } from '@/constants/library';
 import type { CanvasElement, ConnectorKind, TableColumn } from '@/types/element';
 import { useCanvasStore } from '../store/canvasStore';
@@ -27,13 +29,21 @@ const FILL_COLORS = ['transparent', '#ffffff', '#eef2ff', '#e0f2fe', '#dcfce7', 
 
 /** Types whose renderer uses style.fontSize (nodes auto-scale instead). */
 const TEXTUAL = ['text', 'sticky', 'code'];
+/** Types that support a selectable font + alignment. */
+const FONTABLE = ['text', 'sticky'];
 /** Types that expose width/height inputs (others derive their size). */
 const SIZABLE = ['rect', 'ellipse', 'diamond', 'triangle', 'sticky', 'frame', 'code', 'image', 'node'];
+
+const ALIGNMENTS = [
+  { value: 'left', icon: AlignLeft },
+  { value: 'center', icon: AlignCenter },
+  { value: 'right', icon: AlignRight },
+] as const;
 
 export function StylePanel() {
   const selectedIds = useCanvasStore((s) => s.selectedIds);
   const elements = useCanvasStore((s) => s.elements);
-  const { updateElements, deleteElements, setLocked, reorder } = useCanvasStore.getState();
+  const { updateElements, deleteElements, setLocked, reorder, duplicateSelection } = useCanvasStore.getState();
   // Collapse survives selection changes — reopen from the edge tab.
   const [open, setOpen] = useState(true);
 
@@ -45,11 +55,11 @@ export function StylePanel() {
     return (
       <button
         aria-label="Open style panel"
-        title="Style panel"
-        className="glass absolute right-0 top-1/2 z-20 flex h-14 w-7 -translate-y-1/2 items-center justify-center rounded-l-xl text-muted-foreground transition-colors hover:text-foreground"
+        title="Open style panel"
+        className="glass absolute right-4 top-16 z-20 flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-medium text-muted-foreground shadow-sm transition-colors hover:text-foreground"
         onClick={() => setOpen(true)}
       >
-        <ChevronLeft className="size-4" />
+        <SlidersHorizontal className="size-4" /> Style
       </button>
     );
   }
@@ -114,6 +124,36 @@ export function StylePanel() {
             format={(v) => `${v}px`}
             onChange={(fontSize) => patchStyle({ fontSize })} />
         )}
+        {FONTABLE.includes(first.type) && (
+          <div className="space-y-1">
+            <Label className="text-xs text-muted-foreground">Font</Label>
+            <Select value={first.style.fontFamily ?? 'Inter'}
+              onValueChange={(v) => patchStyle({ fontFamily: v })}>
+              <SelectTrigger className="h-8"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {FONT_FAMILIES.map((f) => (
+                  <SelectItem key={f.value} value={f.value}>
+                    <span style={{ fontFamily: `${f.value}, sans-serif` }}>{f.label}</span>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        )}
+        {FONTABLE.includes(first.type) && (
+          <div className="space-y-1">
+            <Label className="text-xs text-muted-foreground">Alignment</Label>
+            <div className="flex gap-1">
+              {ALIGNMENTS.map(({ value, icon: Icon }) => (
+                <Button key={value} variant="outline" size="icon-sm" aria-label={`Align ${value}`}
+                  className={cn('flex-1', (first.style.align ?? 'center') === value && 'border-primary text-primary')}
+                  onClick={() => patchStyle({ align: value })}>
+                  <Icon />
+                </Button>
+              ))}
+            </div>
+          </div>
+        )}
         {(first.type === 'rect' || first.type === 'image') && (
           <SliderRow label="Corner radius" value={first.style.cornerRadius} min={0} max={48} step={1}
             format={(v) => `${v}px`}
@@ -134,6 +174,15 @@ export function StylePanel() {
           </div>
         )}
 
+        {/* Actions */}
+        <div className="space-y-1">
+          <Label className="text-xs text-muted-foreground">Actions</Label>
+          <Button variant="outline" size="sm" className="w-full justify-center gap-1.5"
+            onClick={() => duplicateSelection()}>
+            <Copy className="size-3.5" /> Duplicate
+          </Button>
+        </div>
+
         {/* Order */}
         <div className="space-y-1">
           <Label className="text-xs text-muted-foreground">Order</Label>
@@ -147,18 +196,18 @@ export function StylePanel() {
 
         {/* Type-specific sections */}
         {first.type === 'connector' && <ConnectorSection element={first} />}
+        {first.type === 'node' && <NodeSection element={first} />}
         {first.type === 'code' && (
           <div className="space-y-1">
             <Label className="text-xs text-muted-foreground">Language</Label>
-            <Select value={first.data.language ?? 'typescript'}
-              onValueChange={(v) => patchAll({ data: { ...first.data, language: v } })}>
-              <SelectTrigger className="h-8"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                {CODE_LANGUAGES.map((lang) => (
-                  <SelectItem key={lang} value={lang}>{lang}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            {/* Free text so any language label works; the common ones
+                autocomplete from the datalist. */}
+            <Input list="code-langs" value={first.data.language ?? ''} placeholder="typescript"
+              className="h-8"
+              onChange={(e) => patchAll({ data: { ...first.data, language: e.target.value } })} />
+            <datalist id="code-langs">
+              {CODE_LANGUAGES.map((lang) => <option key={lang} value={lang} />)}
+            </datalist>
           </div>
         )}
         {first.type === 'frame' && (
@@ -281,9 +330,39 @@ function ConnectorSection({ element }: { element: CanvasElement }) {
             ))}
           </SelectContent>
         </Select>
+        <div className="space-y-1">
+          <Label className="text-xs text-muted-foreground">Custom label</Label>
+          <Input value={element.data.label ?? ''} placeholder="(uses protocol name)" className="h-8"
+            onChange={(e) => patch({ label: e.target.value })} />
+        </div>
         <div className="flex items-center justify-between">
           <Label className="text-xs text-muted-foreground">Animate request flow</Label>
           <Switch checked={element.data.animated ?? false} onCheckedChange={(v) => patch({ animated: v })} />
+        </div>
+      </div>
+    </>
+  );
+}
+
+/** Node heading (glyph) + label editing. */
+function NodeSection({ element }: { element: CanvasElement }) {
+  const { updateElements } = useCanvasStore.getState();
+  const patch = (data: Partial<CanvasElement['data']>): void =>
+    updateElements([{ id: element.id, patch: { data: { ...element.data, ...data } } }]);
+
+  return (
+    <>
+      <Separator />
+      <div className="space-y-2">
+        <div className="space-y-1">
+          <Label className="text-xs text-muted-foreground">Heading</Label>
+          <Input value={element.data.badge ?? ''} placeholder="e.g. S3" className="h-8"
+            onChange={(e) => patch({ badge: e.target.value })} />
+        </div>
+        <div className="space-y-1">
+          <Label className="text-xs text-muted-foreground">Label</Label>
+          <Input value={element.data.label ?? ''} placeholder="e.g. Object Storage" className="h-8"
+            onChange={(e) => patch({ label: e.target.value })} />
         </div>
       </div>
     </>

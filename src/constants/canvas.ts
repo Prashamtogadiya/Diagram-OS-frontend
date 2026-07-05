@@ -19,8 +19,23 @@ export const DEFAULT_STYLE = {
   strokeWidth: 2,
   strokeStyle: 'solid' as const,
   fontSize: 16,
+  fontFamily: 'Inter',
+  align: 'center' as const,
   cornerRadius: 8,
 };
+
+/**
+ * Selectable text fonts (text + sticky). `value` must match a family
+ * loaded in index.html so Konva's canvas renderer can resolve it.
+ */
+export const FONT_FAMILIES = [
+  { label: 'Sans', value: 'Inter' },
+  { label: 'Handwriting', value: 'Caveat' },
+  { label: 'Casual', value: 'Comic Neue' },
+  { label: 'Marker', value: 'Kalam' },
+  { label: 'Serif', value: 'Lora' },
+  { label: 'Mono', value: 'JetBrains Mono' },
+] as const;
 
 export const STICKY_COLORS = ['#fef08a', '#bbf7d0', '#bfdbfe', '#fbcfe8', '#fed7aa', '#ddd6fe'];
 
