@@ -90,7 +90,11 @@ export function TextEditOverlay() {
       ? '#1e293b'
       : element.style.stroke !== 'transparent'
         ? element.style.stroke
-        : undefined;
+        : isText
+          ? '#64748b'
+          : undefined;
+  // A text box with a fill is a chip — mirror its background/border while editing too.
+  const hasTextBox = isText && element.style.fill !== 'transparent';
 
   return (
     <textarea
@@ -113,7 +117,7 @@ export function TextEditOverlay() {
       spellCheck={false}
       className={`absolute z-20 resize-none overflow-hidden rounded-md outline-none ring-2 ring-primary/70 placeholder:text-muted-foreground/50 ${
         isCode ? 'font-mono' : 'font-sans'
-      } ${isText ? 'bg-transparent' : ''} ${isSticky || isCode ? '' : 'bg-card/95 shadow-lg'}`}
+      } ${isText && !hasTextBox ? 'bg-transparent' : ''} ${isSticky || isCode || hasTextBox ? '' : 'bg-card/95 shadow-lg'}`}
       style={{
         left,
         top,
@@ -130,6 +134,12 @@ export function TextEditOverlay() {
         color: textColor,
         ...(isCode ? { background: '#0f172a' } : {}),
         ...(isSticky ? { background: element.style.fill, boxShadow: '0 8px 24px rgb(0 0 0 / 0.2)' } : {}),
+        ...(hasTextBox
+          ? {
+              background: element.style.fill,
+              border: element.style.stroke === 'transparent' ? undefined : `${element.style.strokeWidth * scale}px ${element.style.strokeStyle} ${element.style.stroke}`,
+            }
+          : {}),
       }}
     />
   );

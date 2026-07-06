@@ -76,7 +76,7 @@ export const createText = (x: number, y: number): CanvasElement => ({
   ...base('text', x, y),
   width: 200,
   height: 36,
-  style: { ...DEFAULT_STYLE, stroke: 'transparent', fill: 'currentColor' },
+  style: { ...DEFAULT_STYLE, stroke: 'transparent' },
   data: { text: '' },
 });
 

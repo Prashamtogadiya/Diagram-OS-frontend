@@ -8,6 +8,7 @@ import type Konva from 'konva';
 import type { KonvaEventObject } from 'konva/lib/Node';
 import { CONNECTOR_KINDS } from '@/constants/library';
 import { anchorToward, elementBounds } from '../utils/geometry';
+import { dashFor } from './ElementRenderer';
 import type { CanvasElement } from '@/types/element';
 
 interface Props {
@@ -80,7 +81,7 @@ function ConnectorRendererInner({ connector, from, to, onPointerDown }: Props) {
         stroke={meta.color}
         fill={meta.color}
         strokeWidth={connector.style.strokeWidth}
-        dash={connector.data.animated ? [12, 12] : connector.style.strokeStyle === 'dashed' ? [10, 6] : undefined}
+        dash={connector.data.animated ? [12, 12] : dashFor(connector.style)}
         pointerLength={10}
         pointerWidth={9}
         hitStrokeWidth={14}

@@ -29,6 +29,8 @@ const FILL_COLORS = ['transparent', '#ffffff', '#eef2ff', '#e0f2fe', '#dcfce7', 
 
 /** Types whose renderer uses style.fontSize (nodes auto-scale instead). */
 const TEXTUAL = ['text', 'sticky', 'code'];
+/** Types with no closed/fillable region — their renderer never reads style.fill. */
+const UNFILLABLE = ['line', 'arrow', 'draw', 'connector', 'image'];
 /** Types that support a selectable font + alignment. */
 const FONTABLE = ['text', 'sticky'];
 /** Types that expose width/height inputs (others derive their size). */
@@ -99,8 +101,10 @@ export function StylePanel() {
         {/* Colors */}
         <ColorRow label="Stroke" colors={STROKE_COLORS} value={first.style.stroke}
           onChange={(stroke) => patchStyle({ stroke })} />
-        <ColorRow label="Fill" colors={FILL_COLORS} value={first.style.fill}
-          onChange={(fill) => patchStyle({ fill })} />
+        {!UNFILLABLE.includes(first.type) && (
+          <ColorRow label="Fill" colors={FILL_COLORS} value={first.style.fill}
+            onChange={(fill) => patchStyle({ fill })} />
+        )}
 
         {/* Stroke width + line style */}
         <SliderRow label="Stroke width" value={first.style.strokeWidth} min={1} max={30} step={1}

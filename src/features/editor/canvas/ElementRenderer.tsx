@@ -28,7 +28,7 @@ interface Props {
   dimmed?: boolean;
 }
 
-const dashFor = (style: CanvasElement['style']): number[] | undefined =>
+export const dashFor = (style: CanvasElement['style']): number[] | undefined =>
   style.strokeStyle === 'dashed' ? [10, 6] : style.strokeStyle === 'dotted' ? [2, 5] : undefined;
 
 /** Konva props shared by every element type. */
@@ -50,6 +50,11 @@ const commonProps = (el: CanvasElement, draggable: boolean, handlers: ElementHan
 
 const ImageElement = ({ element, draggable, handlers, dimmed }: Props) => {
   const image = useImage(element.data.src);
+  const { style } = element;
+  // Before the image loads, show a fixed placeholder outline; once loaded,
+  // the border follows the same stroke/width/line-style fields shapes use.
+  const stroke = image ? (style.stroke === 'transparent' ? undefined : style.stroke) : '#94a3b8';
+  const dash = image ? dashFor(style) : [6, 4];
   return (
     <KonvaImage
       {...commonProps(element, draggable, handlers, dimmed)}
@@ -57,8 +62,9 @@ const ImageElement = ({ element, draggable, handlers, dimmed }: Props) => {
       width={element.width}
       height={element.height}
       cornerRadius={element.style.cornerRadius}
-      stroke={image ? undefined : '#94a3b8'}
-      dash={image ? undefined : [6, 4]}
+      stroke={stroke}
+      strokeWidth={image ? style.strokeWidth : 1.5}
+      dash={dash}
     />
   );
 };
@@ -139,23 +145,39 @@ function ElementRendererInner({ element: el, draggable, handlers, dimmed }: Prop
 
     case 'draw':
       return (
-        <Line {...common} points={el.data.points ?? []} stroke={stroke}
+        <Line {...common} points={el.data.points ?? []} stroke={stroke} dash={dash}
           strokeWidth={style.strokeWidth} lineCap="round" lineJoin="round"
           tension={0.4} hitStrokeWidth={12} globalCompositeOperation="source-over" />
       );
 
-    case 'text':
+    case 'text': {
+      const textFill = stroke === 'transparent' ? '#64748b' : stroke;
+      const boxWidth = Math.max(el.width, 40);
+      const boxHeight = Math.max(el.height, 36);
+      // Fill turns a bare label into a chip: background + border share the
+      // text color, border style/width/dash follow the same style fields
+      // shapes use. No fill → legacy borderless label, unchanged sizing.
       return (
-        <Text {...common} text={el.data.text || 'Text'} fontSize={style.fontSize}
-          fontFamily={style.fontFamily || 'Inter'} align={style.align ?? 'center'}
-          fill={stroke === 'transparent' ? '#64748b' : stroke}
-          width={Math.max(el.width, 40)} padding={TEXT_PADDING} lineHeight={1.25} />
+        <Group {...common}>
+          {fill && (
+            <Rect width={boxWidth} height={boxHeight} fill={fill} stroke={stroke}
+              strokeWidth={style.strokeWidth} dash={dash} cornerRadius={6} />
+          )}
+          <Text text={el.data.text || 'Text'} fontSize={style.fontSize}
+            fontFamily={style.fontFamily || 'Inter'} align={style.align ?? 'center'}
+            verticalAlign={fill ? 'middle' : 'top'}
+            fill={textFill} width={boxWidth} height={fill ? boxHeight : undefined}
+            padding={TEXT_PADDING} lineHeight={1.25} />
+        </Group>
       );
+    }
 
     case 'sticky':
       return (
         <Group {...common}>
-          <Rect width={el.width} height={el.height} fill={style.fill} cornerRadius={6}
+          <Rect width={el.width} height={el.height} fill={style.fill}
+            stroke={stroke === 'transparent' ? undefined : stroke} strokeWidth={style.strokeWidth} dash={dash}
+            cornerRadius={6}
             shadowForStrokeEnabled={false} perfectDrawEnabled={false} shadowColor="black" shadowBlur={12} shadowOpacity={0.18} shadowOffsetY={4} />
           <Text text={el.data.text || 'Double-click to edit'} fontSize={style.fontSize}
             fontFamily={style.fontFamily || 'Inter'} align={style.align ?? 'center'}
@@ -169,14 +191,14 @@ function ElementRendererInner({ element: el, draggable, handlers, dimmed }: Prop
         <Group {...common}>
           <Text text={el.data.label ?? 'Frame'} fontSize={12} fontFamily="Inter"
             fill="#94a3b8" y={-20} />
-          <Rect width={el.width} height={el.height} stroke={stroke}
+          <Rect width={el.width} height={el.height} stroke={stroke} dash={dash}
             strokeWidth={style.strokeWidth} cornerRadius={style.cornerRadius}
             fill={fill ?? 'rgba(148,163,184,0.04)'} />
         </Group>
       );
 
     case 'image':
-      return <ImageElement element={el} draggable={draggable} handlers={handlers} />;
+      return <ImageElement element={el} draggable={draggable} handlers={handlers} dimmed={dimmed} />;
 
     case 'code':
       // Body wraps within the inner width and truncates (ellipsis) to the
@@ -184,7 +206,7 @@ function ElementRendererInner({ element: el, draggable, handlers, dimmed }: Prop
       return (
         <Group {...common}>
           <Rect width={el.width} height={el.height} fill="#0f172a" cornerRadius={10}
-            stroke={stroke === 'transparent' ? '#334155' : stroke} strokeWidth={Math.max(1, style.strokeWidth - 1)}
+            stroke={stroke === 'transparent' ? '#334155' : stroke} strokeWidth={Math.max(1, style.strokeWidth - 1)} dash={dash}
             shadowForStrokeEnabled={false} perfectDrawEnabled={false} shadowColor="black" shadowBlur={16}
             shadowOpacity={0.25} shadowOffsetY={6} />
           <Rect width={el.width} height={30} fill="#1e293b" cornerRadius={[10, 10, 0, 0]} />
@@ -215,7 +237,7 @@ function ElementRendererInner({ element: el, draggable, handlers, dimmed }: Prop
       return (
         <Group {...common}>
           <Rect width={el.width} height={el.height} fill={fill ?? `${color}14`} stroke={color}
-            strokeWidth={style.strokeWidth} cornerRadius={12}
+            strokeWidth={style.strokeWidth} dash={dash} cornerRadius={12}
             shadowForStrokeEnabled={false} perfectDrawEnabled={false} shadowColor={color} shadowBlur={10} shadowOpacity={0.15} />
           <Text text={badge} fontSize={badgeSize} fontFamily="JetBrains Mono"
             fontStyle="bold" fill={color} width={el.width - 12} x={6} align="center" wrap="none" ellipsis
@@ -233,8 +255,8 @@ function ElementRendererInner({ element: el, draggable, handlers, dimmed }: Prop
       const height = TABLE_HEADER + columns.length * ROW_HEIGHT;
       return (
         <Group {...common}>
-          <Rect width={el.width} height={height} fill="#faf9ff" stroke={stroke}
-            strokeWidth={1.5} cornerRadius={10} shadowForStrokeEnabled={false} perfectDrawEnabled={false} shadowColor="black" shadowBlur={14}
+          <Rect width={el.width} height={height} fill={fill ?? '#faf9ff'} stroke={stroke}
+            strokeWidth={style.strokeWidth} dash={dash} cornerRadius={10} shadowForStrokeEnabled={false} perfectDrawEnabled={false} shadowColor="black" shadowBlur={14}
             shadowOpacity={0.12} shadowOffsetY={4} />
           <Rect width={el.width} height={TABLE_HEADER} fill={stroke} cornerRadius={[10, 10, 0, 0]} />
           <Text text={el.data.tableName ?? 'table'} fontSize={13} fontFamily="JetBrains Mono"
