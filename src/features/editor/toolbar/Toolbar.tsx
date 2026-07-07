@@ -10,6 +10,7 @@ import {
   Frame,
   Hand,
   Highlighter,
+  MessageCircle,
   Minus,
   MousePointer2,
   PaintBucket,
@@ -65,6 +66,7 @@ const GROUPS: ToolDef[][] = [
   [
     { tool: 'connector', icon: <Spline />, label: 'Connector', shortcut: 'C' },
     { tool: 'eraser', icon: <Eraser />, label: 'Eraser', shortcut: 'E' },
+    { tool: 'comment', icon: <MessageCircle />, label: 'Comment', shortcut: 'M' },
   ],
 ];
 

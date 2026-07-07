@@ -41,6 +41,9 @@ export interface Comment {
   author: { _id: string; name: string; email: string; avatarUrl?: string };
   parent?: string | null;
   elementId?: string;
+  /** World-space canvas pin position (top-level pins only). */
+  x?: number;
+  y?: number;
   body: string;
   isResolved: boolean;
   createdAt: string;

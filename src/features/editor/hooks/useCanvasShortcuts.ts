@@ -20,6 +20,7 @@ const TOOL_KEYS: [string, Tool][] = [
   ['f', 'frame'],
   ['c', 'connector'],
   ['e', 'eraser'],
+  ['m', 'comment'],
 ];
 
 export const useCanvasShortcuts = (enabled: boolean): void => {

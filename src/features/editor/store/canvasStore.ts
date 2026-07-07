@@ -30,7 +30,8 @@ export type Tool =
   | 'frame'
   | 'code'
   | 'connector'
-  | 'eraser';
+  | 'eraser'
+  | 'comment';
 
 interface MutateOptions {
   /** Change came from a collaborator — don't re-broadcast or record history. */

@@ -52,9 +52,11 @@ interface CanvasStageProps {
   readOnly: boolean;
   /** Owned by EditorPage so the top bar can export the stage to PNG. */
   stageRef: React.RefObject<Konva.Stage | null>;
+  /** Comment tool: a click on the canvas drops a pin at this world point. */
+  onPlaceComment?: (point: { x: number; y: number }) => void;
 }
 
-export function CanvasStage({ readOnly, stageRef }: CanvasStageProps) {
+export function CanvasStage({ readOnly, stageRef, onPlaceComment }: CanvasStageProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const transformerRef = useRef<Konva.Transformer>(null);
   const drawingRef = useRef<DrawingRef | null>(null);
@@ -228,6 +230,14 @@ export function CanvasStage({ readOnly, stageRef }: CanvasStageProps) {
       // Right-click is reserved for the context menu — never clear the
       // selection or start a tool action, or the menu opens on nothing.
       if (e.evt.button === 2) return;
+      // Comment tool: drop a pin wherever the user clicks (canvas or over
+      // an element). The pin composer/thread is an HTML overlay, so hand
+      // the world point up to EditorPage and do nothing else here.
+      if (tool === 'comment') {
+        const point = worldPointer();
+        if (point) onPlaceComment?.(point);
+        return;
+      }
       // Connector authoring is click-on-element only; a click on empty
       // canvas cancels an in-progress wire (element clicks are handled in
       // handleElementPointerDown).
@@ -291,7 +301,7 @@ export function CanvasStage({ readOnly, stageRef }: CanvasStageProps) {
         drawingRef.current = { id: shape.id, startX: x, startY: y };
       }
     },
-    [tool, readOnly, isPanTool, snapEnabled, worldPointer, upsertElements, setSelection, setTool, setEditingId],
+    [tool, readOnly, isPanTool, snapEnabled, worldPointer, upsertElements, setSelection, setTool, setEditingId, onPlaceComment],
   );
 
   const handleStagePointerMove = useCallback((e: KonvaEventObject<PointerEvent>) => {

@@ -52,10 +52,14 @@ export const boardsApi = {
   syncScene: (id: string, elements: Scene) => api.put(`/boards/${id}/elements`, { elements }),
 
   comments: (id: string) => api.get<{ data: Comment[] }>(`/boards/${id}/comments`).then(unwrap),
-  addComment: (id: string, input: { body: string; parent?: string; elementId?: string; mentions?: string[] }) =>
-    api.post<{ data: Comment }>(`/boards/${id}/comments`, input).then(unwrap),
+  addComment: (
+    id: string,
+    input: { body: string; parent?: string; elementId?: string; x?: number; y?: number; mentions?: string[] },
+  ) => api.post<{ data: Comment }>(`/boards/${id}/comments`, input).then(unwrap),
   resolveComment: (id: string, commentId: string, isResolved: boolean) =>
     api.patch<{ data: Comment }>(`/boards/${id}/comments/${commentId}/resolve`, { isResolved }).then(unwrap),
+  moveComment: (id: string, commentId: string, x: number, y: number) =>
+    api.patch<{ data: Comment }>(`/boards/${id}/comments/${commentId}/position`, { x, y }).then(unwrap),
   deleteComment: (id: string, commentId: string) => api.delete(`/boards/${id}/comments/${commentId}`),
 
   versions: (id: string) => api.get<{ data: Version[] }>(`/boards/${id}/versions`).then(unwrap),

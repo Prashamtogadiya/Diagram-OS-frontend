@@ -24,6 +24,7 @@ import { boardsApi } from '@/services/api/boards.api';
 import { useAuthStore } from '@/store/authStore';
 import type { Board } from '@/types/api';
 import { CanvasStage } from './canvas/CanvasStage';
+import { CanvasComments } from './canvas/CanvasComments';
 import { Minimap } from './canvas/Minimap';
 import { EditorTopBar } from './EditorTopBar';
 import { PresentationMode } from './presentation/PresentationMode';
@@ -58,6 +59,8 @@ export function EditorPage({ guest = false }: { guest?: boolean } = {}) {
   const { boardId } = useParams<{ boardId: string }>();
   const stageRef = useRef<Konva.Stage | null>(null);
   const [presenting, setPresenting] = useState(false);
+  // World point where the comment tool asked to drop a pin (opens composer).
+  const [pendingComment, setPendingComment] = useState<{ x: number; y: number } | null>(null);
   const [gateOpen, setGateOpen] = useState(false);
   const [gateReason, setGateReason] = useState('save');
   const [guestName, setGuestName] = useState(loadGuestName);
@@ -145,7 +148,7 @@ export function EditorPage({ guest = false }: { guest?: boolean } = {}) {
       <ContextMenu>
         <ContextMenuTrigger asChild>
           <div className="absolute inset-0">
-            <CanvasStage readOnly={readOnly} stageRef={stageRef} />
+            <CanvasStage readOnly={readOnly} stageRef={stageRef} onPlaceComment={setPendingComment} />
           </div>
         </ContextMenuTrigger>
         <ContextMenuContent>
@@ -192,6 +195,15 @@ export function EditorPage({ guest = false }: { guest?: boolean } = {}) {
             onRenameGuest={renameGuest}
           />
           <SidePanel boardId={board.id} guest={guest} />
+          {!guest && (
+            <CanvasComments
+              boardId={board.id}
+              // Only surface the composer while the comment tool is active;
+              // switching tools discards an unplaced pin.
+              pending={tool === 'comment' ? pendingComment : null}
+              onClearPending={() => setPendingComment(null)}
+            />
+          )}
           {!readOnly && <Toolbar />}
           {!readOnly && (isDrawTool ? <DrawOptionsPanel /> : <StylePanel />)}
           <ZoomControls />
