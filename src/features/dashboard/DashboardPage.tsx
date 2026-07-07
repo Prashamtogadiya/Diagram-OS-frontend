@@ -5,16 +5,23 @@
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Archive, Clock, Folder, Plus, Star, Tag } from 'lucide-react';
+import { Archive, Folder, LayoutGrid, Plus, Star, Tag } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 import { boardsApi } from '@/services/api/boards.api';
 import { BoardCard } from './BoardCard';
 import { CreateBoardDialog } from './CreateBoardDialog';
+import { CreateBoardTile } from './CreateBoardTile';
 import { TopNav } from './TopNav';
 
 type View = 'recent' | 'starred' | 'archived';
+
+const VIEW_LABELS: Record<View, string> = {
+  recent: 'All Boards',
+  starred: 'Starred',
+  archived: 'Archived',
+};
 
 export function DashboardPage() {
   const [params, setParams] = useSearchParams();
@@ -74,12 +81,8 @@ export function DashboardPage() {
       <div className="mx-auto flex max-w-7xl gap-6 p-4 md:p-6">
         {/* Sidebar */}
         <aside className="hidden w-52 shrink-0 space-y-4 md:block">
-          <Button className="w-full" onClick={() => setCreateOpen(true)}>
-            <Plus /> New board
-          </Button>
-
           <nav className="space-y-0.5">
-            {viewButton('recent', <Clock className="size-4" />, 'Recent')}
+            {viewButton('recent', <LayoutGrid className="size-4" />, 'All Boards')}
             {viewButton('starred', <Star className="size-4" />, 'Starred')}
             {viewButton('archived', <Archive className="size-4" />, 'Archived')}
           </nav>
@@ -123,7 +126,7 @@ export function DashboardPage() {
         <main className="min-w-0 flex-1">
           <div className="mb-4 flex items-center justify-between">
             <h1 className="text-lg font-semibold capitalize">
-              {folder ?? tag ?? view} <span className="text-sm font-normal text-muted-foreground">({visible.length})</span>
+              {folder ?? tag ?? VIEW_LABELS[view]} <span className="text-sm font-normal text-muted-foreground">({visible.length})</span>
             </h1>
             <Button size="sm" className="md:hidden" onClick={() => setCreateOpen(true)}>
               <Plus /> New
@@ -134,13 +137,13 @@ export function DashboardPage() {
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {[...Array(6)].map((_, i) => <Skeleton key={i} className="h-52 rounded-xl" />)}
             </div>
-          ) : visible.length === 0 ? (
+          ) : view === 'archived' && visible.length === 0 ? (
             <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed py-20 text-center">
-              <p className="text-sm text-muted-foreground">No boards here yet.</p>
-              <Button onClick={() => setCreateOpen(true)}><Plus /> Create your first board</Button>
+              <p className="text-sm text-muted-foreground">No archived boards.</p>
             </div>
           ) : (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {view !== 'archived' && <CreateBoardTile onClick={() => setCreateOpen(true)} />}
               {visible.map((board) => <BoardCard key={board.id} board={board} />)}
             </div>
           )}

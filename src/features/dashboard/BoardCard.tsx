@@ -2,12 +2,12 @@
  * Board card in the dashboard grid: preview strip, metadata, star
  * toggle and a management menu (rename, duplicate, archive, delete…).
  */
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { motion } from 'framer-motion';
 import {
-  Archive, ArchiveRestore, Copy, MoreHorizontal, Pencil, Star, Trash2, LayoutTemplate,
+  Archive, ArchiveRestore, Copy, ImageUp, Loader2, MoreHorizontal, Pencil, Star, Trash2, LayoutTemplate,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
@@ -23,25 +23,13 @@ import { cn } from '@/lib/utils';
 import { apiErrorMessage } from '@/services/api/client';
 import { boardsApi } from '@/services/api/boards.api';
 import type { Board } from '@/types/api';
-
-const GRADIENTS = [
-  'from-indigo-500/70 to-sky-400/70',
-  'from-emerald-500/70 to-teal-400/70',
-  'from-amber-500/70 to-orange-400/70',
-  'from-rose-500/70 to-pink-400/70',
-  'from-violet-500/70 to-purple-400/70',
-];
-
-const gradientFor = (id: string): string => {
-  let hash = 0;
-  for (const ch of id) hash = (hash * 31 + ch.charCodeAt(0)) | 0;
-  return GRADIENTS[Math.abs(hash) % GRADIENTS.length];
-};
+import { BoardThumbnail } from './BoardThumbnail';
 
 export function BoardCard({ board }: { board: Board }) {
   const queryClient = useQueryClient();
   const [renameOpen, setRenameOpen] = useState(false);
   const [name, setName] = useState(board.name);
+  const thumbnailInputRef = useRef<HTMLInputElement>(null);
 
   const invalidate = (): void => {
     void queryClient.invalidateQueries({ queryKey: ['boards'] });
@@ -76,12 +64,24 @@ export function BoardCard({ board }: { board: Board }) {
     onSuccess: () => toast.success('Saved as template'),
     onError,
   });
+  const uploadThumbnail = useMutation({
+    mutationFn: (file: File) => boardsApi.uploadThumbnail(board.id, file),
+    onSuccess: () => { invalidate(); toast.success('Thumbnail updated'); },
+    onError,
+  });
 
   return (
     <motion.div layout initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
       className="group relative overflow-hidden rounded-xl border bg-card shadow-sm transition-shadow hover:shadow-lg">
       <Link to={`/board/${board.id}`} className="block">
-        <div className={cn('h-28 bg-gradient-to-br', gradientFor(board.id))} />
+        <div className="relative h-28">
+          <BoardThumbnail board={board} />
+          {uploadThumbnail.isPending && (
+            <div className="absolute inset-0 flex items-center justify-center bg-black/40">
+              <Loader2 className="size-5 animate-spin text-white" />
+            </div>
+          )}
+        </div>
         <div className="space-y-1.5 p-4">
           <div className="flex items-center gap-2">
             <h3 className="flex-1 truncate text-sm font-semibold">{board.name}</h3>
@@ -115,6 +115,9 @@ export function BoardCard({ board }: { board: Board }) {
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuItem onClick={() => setRenameOpen(true)}><Pencil /> Rename</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => thumbnailInputRef.current?.click()}>
+              <ImageUp /> Change thumbnail
+            </DropdownMenuItem>
             <DropdownMenuItem onClick={() => duplicate.mutate()}><Copy /> Duplicate</DropdownMenuItem>
             <DropdownMenuItem onClick={() => saveTemplate.mutate()}><LayoutTemplate /> Save as template</DropdownMenuItem>
             <DropdownMenuItem onClick={() => archive.mutate()}>
@@ -131,6 +134,18 @@ export function BoardCard({ board }: { board: Board }) {
       {board.isStarred && (
         <Star className="absolute right-2 top-2 size-4 fill-amber-400 text-amber-400 group-hover:opacity-0" />
       )}
+
+      <input
+        ref={thumbnailInputRef}
+        type="file"
+        accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml"
+        className="hidden"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (file) uploadThumbnail.mutate(file);
+          e.target.value = '';
+        }}
+      />
 
       <Dialog open={renameOpen} onOpenChange={setRenameOpen}>
         <DialogContent className="max-w-sm">

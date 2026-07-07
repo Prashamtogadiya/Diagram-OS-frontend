@@ -106,7 +106,7 @@ export function EditorPage({ guest = false }: { guest?: boolean } = {}) {
   useCanvasShortcuts(!presenting && !readOnly);
 
   const tool = useCanvasStore((s) => s.tool);
-  const isDrawTool = tool === 'pencil' || tool === 'highlighter' || tool === 'brush';
+  const isDrawTool = tool === 'pencil' || tool === 'highlighter' || tool === 'fade' || tool === 'brush';
   const inkSelected = useCanvasStore((s) =>
     s.selectedIds.some((id) => s.elements[id]?.type === 'draw' && !s.elements[id].locked),
   );

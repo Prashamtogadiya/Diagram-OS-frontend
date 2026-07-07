@@ -24,6 +24,7 @@ export type Tool =
   | 'pencil'
   | 'brush'
   | 'highlighter'
+  | 'fade'
   | 'text'
   | 'sticky'
   | 'frame'

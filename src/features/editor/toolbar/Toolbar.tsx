@@ -14,11 +14,14 @@ import {
   MousePointer2,
   PaintBucket,
   Pencil,
+  Redo2,
+  Sparkles,
   Spline,
   Square,
   StickyNote,
   Triangle,
   Type,
+  Undo2,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/kbd';
@@ -50,6 +53,7 @@ const GROUPS: ToolDef[][] = [
   [
     { tool: 'pencil', icon: <Pencil />, label: 'Pencil', shortcut: 'P' },
     { tool: 'highlighter', icon: <Highlighter />, label: 'Highlighter', shortcut: '' },
+    { tool: 'fade', icon: <Sparkles />, label: 'Vanishing highlighter', shortcut: '' },
     { tool: 'brush', icon: <PaintBucket />, label: 'Paint fill', shortcut: 'B' },
   ],
   [
@@ -67,9 +71,35 @@ const GROUPS: ToolDef[][] = [
 export function Toolbar() {
   const tool = useCanvasStore((s) => s.tool);
   const setTool = useCanvasStore((s) => s.setTool);
+  const canUndo = useCanvasStore((s) => s.past.length > 0);
+  const canRedo = useCanvasStore((s) => s.future.length > 0);
+  const undo = useCanvasStore((s) => s.undo);
+  const redo = useCanvasStore((s) => s.redo);
 
   return (
     <div className="glass absolute bottom-4 left-1/2 z-20 flex -translate-x-1/2 items-center gap-0.5 rounded-xl p-1.5">
+      <div className="flex items-center gap-0.5">
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button variant="ghost" size="icon-sm" aria-label="Undo" className="rounded-lg"
+              disabled={!canUndo} onClick={undo}>
+              <Undo2 />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent side="top">Undo <Kbd className="bg-background/20 text-background">⌘Z</Kbd></TooltipContent>
+        </Tooltip>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button variant="ghost" size="icon-sm" aria-label="Redo" className="rounded-lg"
+              disabled={!canRedo} onClick={redo}>
+              <Redo2 />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent side="top">Redo <Kbd className="bg-background/20 text-background">⌘⇧Z</Kbd></TooltipContent>
+        </Tooltip>
+      </div>
+      <Separator orientation="vertical" className="mx-1 h-6" />
+
       {GROUPS.map((group, gi) => (
         <div key={gi} className="flex items-center gap-0.5">
           {gi > 0 && <Separator orientation="vertical" className="mx-1 h-6" />}

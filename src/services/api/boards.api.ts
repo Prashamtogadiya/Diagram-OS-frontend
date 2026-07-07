@@ -27,6 +27,11 @@ export const boardsApi = {
     api.patch<{ data: Board }>(`/boards/${id}`, input).then(unwrap),
   archive: (id: string, archived: boolean) =>
     api.post<{ data: Board }>(`/boards/${id}/archive`, { archived }).then(unwrap),
+  uploadThumbnail: (id: string, file: File) => {
+    const form = new FormData();
+    form.append('thumbnail', file);
+    return api.post<{ data: Board }>(`/boards/${id}/thumbnail`, form).then(unwrap);
+  },
   star: (id: string) => api.post<{ data: Board }>(`/boards/${id}/star`).then(unwrap),
   duplicate: (id: string) => api.post<{ data: Board }>(`/boards/${id}/duplicate`).then(unwrap),
   remove: (id: string) => api.delete(`/boards/${id}`),

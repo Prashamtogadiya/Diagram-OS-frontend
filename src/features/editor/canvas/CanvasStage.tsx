@@ -29,6 +29,7 @@ import { beautifyStroke } from '../utils/strokeBeautify';
 import { convertSelectionToText } from '../utils/handwritingToText';
 import { ElementRenderer, type ElementHandlers } from './ElementRenderer';
 import { ConnectorRenderer } from './ConnectorRenderer';
+import { FadingInkLayer, type FadingInkHandle } from './FadingInkLayer';
 import { GridLayer } from './GridLayer';
 import { TextEditOverlay } from './TextEditOverlay';
 import { CursorOverlay } from './CursorOverlay';
@@ -59,6 +60,9 @@ export function CanvasStage({ readOnly, stageRef }: CanvasStageProps) {
   const drawingRef = useRef<DrawingRef | null>(null);
   const dragOriginRef = useRef<{ x: number; y: number } | null>(null);
   const lastCursorEmit = useRef(0);
+  // Vanishing highlighter: ephemeral ink drawn straight into its own layer.
+  const fadeInkRef = useRef<FadingInkHandle>(null);
+  const fadeActiveRef = useRef(false);
 
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [marquee, setMarquee] = useState<RectT | null>(null);
@@ -152,6 +156,10 @@ export function CanvasStage({ readOnly, stageRef }: CanvasStageProps) {
       eraseIdsRef.current = new Set();
       setEraseIds(new Set());
     }
+    if (tool !== 'fade' && fadeActiveRef.current) {
+      fadeActiveRef.current = false;
+      fadeInkRef.current?.cancel();
+    }
     /* eslint-enable react-hooks/set-state-in-effect */
   }, [tool]);
 
@@ -235,6 +243,16 @@ export function CanvasStage({ readOnly, stageRef }: CanvasStageProps) {
       if (tool === 'select' && e.target !== stageRef.current) return;
       const point = worldPointer();
       if (!point) return;
+
+      // Vanishing highlighter: draw straight into the ephemeral ink layer,
+      // never the element store (no history / autosave / sync).
+      if (tool === 'fade') {
+        const { drawPreset } = useCanvasStore.getState();
+        fadeInkRef.current?.begin(drawPreset.stroke, Math.max(10, drawPreset.strokeWidth * 3));
+        fadeInkRef.current?.push(point.x, point.y);
+        fadeActiveRef.current = true;
+        return;
+      }
       // Freehand strokes follow the cursor exactly — grid snapping would
       // offset the stroke start and make lines feel jumpy.
       const x = isFreehand(tool) ? point.x : snap(point.x, snapEnabled);
@@ -288,6 +306,12 @@ export function CanvasStage({ readOnly, stageRef }: CanvasStageProps) {
       if (socket.connected) {
         socket.emit('cursor:move', { x: point.x, y: point.y, socketId: socket.id });
       }
+    }
+
+    // Vanishing highlighter: keep feeding the ephemeral stroke.
+    if (tool === 'fade') {
+      if (fadeActiveRef.current && e.evt.buttons === 1) fadeInkRef.current?.push(point.x, point.y);
+      return;
     }
 
     // Connector authoring: run a live wire from the pending source to the
@@ -347,6 +371,14 @@ export function CanvasStage({ readOnly, stageRef }: CanvasStageProps) {
   }, [marquee, tool, readOnly, snapEnabled, worldPointer, updateElements, pendingFrom, elementIdFromTarget]);
 
   const handleStagePointerUp = useCallback(() => {
+    // Vanishing highlighter: hand the finished stroke to the ink layer,
+    // which runs its own hold-then-erase animation.
+    if (fadeActiveRef.current) {
+      fadeActiveRef.current = false;
+      fadeInkRef.current?.commit();
+      return;
+    }
+
     // Commit an eraser sweep as one deletion (one history entry, one
     // broadcast to collaborators).
     if (eraseIdsRef.current.size > 0) {
@@ -842,6 +874,8 @@ export function CanvasStage({ readOnly, stageRef }: CanvasStageProps) {
             ),
           )}
         </Layer>
+
+        <FadingInkLayer ref={fadeInkRef} />
 
         <Layer listening={tool === 'select'}>
           {connectPreview && (

@@ -4,6 +4,7 @@
  * presets. Replaces the selection StylePanel while one of these tools is
  * active — the two never show at once.
  */
+import { ColorPicker } from '@/components/ui/color-picker';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { useCanvasStore } from '../store/canvasStore';
@@ -26,11 +27,12 @@ export function DrawOptionsPanel() {
   const { setDrawPreset, toggleBeautify } = useCanvasStore.getState();
 
   const isPaint = tool === 'brush';
+  const title = isPaint ? 'Paint fill' : tool === 'fade' ? 'Vanishing highlighter' : tool;
 
   return (
     <div className="glass absolute right-4 top-16 z-20 w-56 space-y-4 rounded-xl p-4">
       <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-        {isPaint ? 'Paint fill' : tool}
+        {title}
       </span>
 
       <div className="space-y-1.5">
@@ -47,17 +49,16 @@ export function DrawOptionsPanel() {
               style={{ background: color }}
               onClick={() => setDrawPreset({ stroke: color })} />
           ))}
-          <label className={`relative size-6 cursor-pointer rounded-md ${
-            !COLORS.includes(preset.stroke) ? 'ring-2 ring-ring/40' : ''
-          }`} title="Custom color">
-            <span className="pointer-events-none absolute inset-0 rounded-md"
-              style={{ background: 'conic-gradient(#ef4444,#f59e0b,#22c55e,#0ea5e9,#a855f7,#ef4444)' }} />
-            <span className="pointer-events-none absolute inset-0 flex items-center justify-center text-[11px] font-bold text-white drop-shadow-sm">+</span>
-            <input type="color" aria-label="Custom color"
-              className="ui-color-input absolute inset-0 size-full opacity-0"
-              value={/^#[0-9a-f]{6}$/i.test(preset.stroke) ? preset.stroke : '#6366f1'}
-              onChange={(e) => setDrawPreset({ stroke: e.target.value })} />
-          </label>
+          <ColorPicker value={preset.stroke} onChange={(stroke) => setDrawPreset({ stroke })}>
+            <button type="button" aria-label="Custom color" title="Custom color"
+              className={`relative size-6 cursor-pointer rounded-md ${
+                !COLORS.includes(preset.stroke) ? 'ring-2 ring-ring/40' : ''
+              }`}>
+              <span className="pointer-events-none absolute inset-0 rounded-md"
+                style={{ background: 'conic-gradient(#ef4444,#f59e0b,#22c55e,#0ea5e9,#a855f7,#ef4444)' }} />
+              <span className="pointer-events-none absolute inset-0 flex items-center justify-center text-[11px] font-bold text-white drop-shadow-sm">+</span>
+            </button>
+          </ColorPicker>
         </div>
       </div>
 
@@ -104,7 +105,9 @@ export function DrawOptionsPanel() {
       <p className="text-[11px] leading-snug text-muted-foreground">
         {isPaint
           ? 'Click any shape to fill it. Lines and strokes get recolored.'
-          : 'Draw freely — the tool stays active between strokes.'}
+          : tool === 'fade'
+            ? 'Temporary ink — each stroke fades away from start to end after you lift the pen.'
+            : 'Draw freely — the tool stays active between strokes.'}
       </p>
     </div>
   );

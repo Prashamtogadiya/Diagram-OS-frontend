@@ -12,6 +12,7 @@ import {
   SendToBack, BringToFront, SlidersHorizontal, Trash2, Unlock,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { ColorPicker } from '@/components/ui/color-picker';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -252,16 +253,14 @@ function ColorRow({ label, colors, value, onChange }: {
               : { background: color }}
             onClick={() => onChange(color)} />
         ))}
-        <label className={`relative size-6 cursor-pointer rounded-md ${!isPreset ? 'ring-2 ring-ring/40' : ''}`}
-          title="Custom color">
-          <span className="pointer-events-none absolute inset-0 rounded-md"
-            style={{ background: 'conic-gradient(#ef4444,#f59e0b,#22c55e,#0ea5e9,#a855f7,#ef4444)' }} />
-          <span className="pointer-events-none absolute inset-0 flex items-center justify-center text-[11px] font-bold text-white drop-shadow-sm">+</span>
-          <input type="color" aria-label={`Custom ${label.toLowerCase()} color`}
-            className="ui-color-input absolute inset-0 size-full opacity-0"
-            value={/^#[0-9a-f]{6}$/i.test(value) ? value : '#6366f1'}
-            onChange={(e) => onChange(e.target.value)} />
-        </label>
+        <ColorPicker value={value} onChange={onChange}>
+          <button type="button" aria-label={`Custom ${label.toLowerCase()} color`} title="Custom color"
+            className={`relative size-6 cursor-pointer rounded-md ${!isPreset ? 'ring-2 ring-ring/40' : ''}`}>
+            <span className="pointer-events-none absolute inset-0 rounded-md"
+              style={{ background: 'conic-gradient(#ef4444,#f59e0b,#22c55e,#0ea5e9,#a855f7,#ef4444)' }} />
+            <span className="pointer-events-none absolute inset-0 flex items-center justify-center text-[11px] font-bold text-white drop-shadow-sm">+</span>
+          </button>
+        </ColorPicker>
       </div>
     </div>
   );
