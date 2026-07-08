@@ -127,7 +127,7 @@ export function TextEditOverlay() {
         fontSize: element.style.fontSize * scale,
         fontFamily: isCode
           ? 'JetBrains Mono, monospace'
-          : `${element.style.fontFamily || 'Inter'}, sans-serif`,
+          : `${element.style.fontFamily || 'Kalam'}, sans-serif`,
         textAlign: isText || isSticky ? (element.style.align ?? 'center') : undefined,
         lineHeight: isCode ? 1.5 : 1.25,
         padding: isText ? `${TEXT_PADDING * scale}px` : `${6 * Math.max(0.6, scale)}px`,

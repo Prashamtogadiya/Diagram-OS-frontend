@@ -5,7 +5,10 @@
 import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bell, Check, LogOut, Moon, MoonStar, PenTool, Search, Sun, SunMoon, User, X } from 'lucide-react';
+import { AnimatePresence, motion } from 'framer-motion';
+import {
+  Bell, Check, LogOut, Moon, MoonStar, Palette, PenTool, Search, Sun, SunMoon, User, X,
+} from 'lucide-react';
 import { toast } from 'sonner';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -47,7 +50,8 @@ export function TopNav({ search, onSearch }: { search: string; onSearch: (q: str
       </div>
 
       <NotificationsMenu />
-      <ThemeMenu />
+      <ThemeToggle />
+      <AccentMenu />
       {user && <ProfileMenu />}
     </header>
   );
@@ -128,23 +132,49 @@ function NotificationsMenu() {
   );
 }
 
-export function ThemeMenu() {
+/**
+ * Binary light/dark switch. Clicking reveals the new theme as a circle
+ * expanding from the click point (see `toggleTheme` in ThemeProvider,
+ * built on the View Transition API — https://beui.dev/components/motion/theme-toggle).
+ */
+export function ThemeToggle() {
+  const { isDark, toggleTheme } = useTheme();
+
+  return (
+    <Button
+      variant="ghost"
+      size="icon"
+      aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
+      onClick={(e) => toggleTheme({ x: e.clientX, y: e.clientY })}
+    >
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.span
+          key={isDark ? 'dark' : 'light'}
+          initial={{ rotate: -90, opacity: 0, scale: 0.5 }}
+          animate={{ rotate: 0, opacity: 1, scale: 1 }}
+          exit={{ rotate: 90, opacity: 0, scale: 0.5 }}
+          transition={{ duration: 0.25, ease: 'easeInOut' }}
+          className="flex"
+        >
+          {isDark ? <Moon /> : <Sun />}
+        </motion.span>
+      </AnimatePresence>
+    </Button>
+  );
+}
+
+/** Dropdown for the non-binary theme variants (black / system) + accent color. */
+export function AccentMenu() {
   const { theme, accent, setTheme, setAccent } = useTheme();
-  const icon =
-    theme === 'dark' ? <Moon /> : theme === 'black' ? <MoonStar /> : theme === 'light' ? <Sun /> : <SunMoon />;
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" aria-label="Theme">{icon}</Button>
+        <Button variant="ghost" size="icon" aria-label="Theme colors">
+          <Palette />
+        </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-52">
-        <DropdownMenuItem onClick={() => setTheme('light')}>
-          <Sun /> Light {theme === 'light' && <Check className="ml-auto size-3.5" />}
-        </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => setTheme('dark')}>
-          <Moon /> Dark {theme === 'dark' && <Check className="ml-auto size-3.5" />}
-        </DropdownMenuItem>
         <DropdownMenuItem onClick={() => setTheme('black')}>
           <MoonStar /> Black {theme === 'black' && <Check className="ml-auto size-3.5" />}
         </DropdownMenuItem>

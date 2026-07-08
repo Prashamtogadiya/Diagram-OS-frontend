@@ -33,7 +33,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { ThemeMenu } from '@/features/dashboard/TopNav';
+import { AccentMenu, ThemeToggle } from '@/features/dashboard/TopNav';
 import { apiErrorMessage } from '@/services/api/client';
 import { boardsApi } from '@/services/api/boards.api';
 import type { Board } from '@/types/api';
@@ -191,7 +191,12 @@ export function EditorTopBar({ board, stageRef, onPresent, guest = false, onRequ
           </DropdownMenu>
         )}
 
-        {!guest && <ThemeMenu />}
+        {!guest && (
+          <>
+            <ThemeToggle />
+            <AccentMenu />
+          </>
+        )}
 
         <Button variant="ghost" size="sm" onClick={onPresent}>
           <Play /> Present

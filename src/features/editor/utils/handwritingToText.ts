@@ -62,11 +62,11 @@ const recognizeInk = async ({ strokes, width, height }: InkRequest): Promise<str
   }
 };
 
-/** Text width in px for the Inter font Konva renders with. */
+/** Text width in px for the Kalam font Konva renders with. */
 const measureText = (text: string, fontSize: number): number => {
   const ctx = document.createElement('canvas').getContext('2d');
   if (!ctx) return text.length * fontSize * 0.6;
-  ctx.font = `${fontSize}px Inter, sans-serif`;
+  ctx.font = `${fontSize}px Kalam, cursive`;
   return ctx.measureText(text).width;
 };
 

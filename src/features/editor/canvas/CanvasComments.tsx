@@ -12,6 +12,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { AnimatePresence, motion } from 'framer-motion';
 import { Check, Send, Trash2, Undo2, X } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -146,6 +147,18 @@ export function CanvasComments({ boardId, pending, onClearPending }: Props) {
     return () => window.removeEventListener('keydown', onKey);
   }, [pending, openId, onClearPending]);
 
+  // Click anywhere outside the open thread (and its own pin) closes it.
+  useEffect(() => {
+    if (!openId) return;
+    const onPointerDown = (e: PointerEvent): void => {
+      const target = e.target as HTMLElement;
+      if (target.closest('[data-thread-card]') || target.closest('[data-comment-pin]')) return;
+      setOpenId(null);
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    return () => document.removeEventListener('pointerdown', onPointerDown);
+  }, [openId]);
+
   const toScreen = (x: number, y: number): { x: number; y: number } => ({
     x: x * viewport.scale + viewport.x,
     y: y * viewport.scale + viewport.y,
@@ -221,9 +234,14 @@ export function CanvasComments({ boardId, pending, onClearPending }: Props) {
           <button
             key={comment._id}
             type="button"
+            data-comment-pin
             onPointerDown={(e) => onPinPointerDown(e, comment)}
             onPointerMove={onPinPointerMove}
             onPointerUp={(e) => onPinPointerUp(e, comment)}
+            onMouseEnter={() => {
+              if (dragRef.current) return; // don't steal focus mid-drag
+              setOpenId(comment._id);
+            }}
             style={{ left: screen.x, top: screen.y, borderColor: color, touchAction: 'none' }}
             className={cn(
               'pointer-events-auto absolute flex size-9 -translate-x-1/2 -translate-y-full select-none items-center justify-center',
@@ -249,25 +267,28 @@ export function CanvasComments({ boardId, pending, onClearPending }: Props) {
       })}
 
       {/* Open thread popover */}
-      {openComment && (
-        <ThreadCard
-          comment={openComment}
-          replies={repliesFor(openComment._id)}
-          screen={toScreen(openComment.x as number, openComment.y as number)}
-          isOwn={openComment.author._id === user?.id}
-          onReply={(body) => addMutation.mutate({ body, parent: openComment._id })}
-          onResolve={() =>
-            resolveMutation.mutate({ id: openComment._id, isResolved: !openComment.isResolved })
-          }
-          onDelete={() => {
-            deleteMutation.mutate(openComment._id);
-            setOpenId(null);
-          }}
-          onDeleteReply={(id) => deleteMutation.mutate(id)}
-          onClose={() => setOpenId(null)}
-          currentUserId={user?.id}
-        />
-      )}
+      <AnimatePresence>
+        {openComment && (
+          <ThreadCard
+            key={openComment._id}
+            comment={openComment}
+            replies={repliesFor(openComment._id)}
+            screen={toScreen(openComment.x as number, openComment.y as number)}
+            isOwn={openComment.author._id === user?.id}
+            onReply={(body) => addMutation.mutate({ body, parent: openComment._id })}
+            onResolve={() =>
+              resolveMutation.mutate({ id: openComment._id, isResolved: !openComment.isResolved })
+            }
+            onDelete={() => {
+              deleteMutation.mutate(openComment._id);
+              setOpenId(null);
+            }}
+            onDeleteReply={(id) => deleteMutation.mutate(id)}
+            onClose={() => setOpenId(null)}
+            currentUserId={user?.id}
+          />
+        )}
+      </AnimatePresence>
 
       {/* New-pin composer */}
       {pending && (
@@ -324,9 +345,14 @@ function ThreadCard({
   };
 
   return (
-    <div
-      style={{ left: screen.x + 14, top: screen.y - 14 }}
+    <motion.div
+      data-thread-card
+      style={{ left: screen.x + 14, top: screen.y - 14, transformOrigin: 'bottom left' }}
       className="pointer-events-auto absolute z-20 flex max-h-[70vh] w-72 -translate-y-full flex-col overflow-hidden rounded-xl border bg-card shadow-2xl"
+      initial={{ opacity: 0, scale: 0.92, y: 8 }}
+      animate={{ opacity: 1, scale: 1, y: 0 }}
+      exit={{ opacity: 0, scale: 0.92, y: 8 }}
+      transition={{ duration: 0.16, ease: 'easeOut' }}
     >
       <div className="flex items-center gap-1 border-b px-3 py-2">
         <span className="text-xs font-semibold">Comment</span>
@@ -376,7 +402,7 @@ function ThreadCard({
           <Send />
         </Button>
       </div>
-    </div>
+    </motion.div>
   );
 }
 

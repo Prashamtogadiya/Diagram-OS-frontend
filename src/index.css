@@ -7,6 +7,14 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* Theme toggle: suppress the browser's default cross-fade so only the
+   circle clip-path animated from JS (ThemeToggle) is visible. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
 /*
  * Accent system — every theme color derives from three variables:
  *   --accent-h (hue) / --accent-c (chroma) / --accent-l (+ dark variant).

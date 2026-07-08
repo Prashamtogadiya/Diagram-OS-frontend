@@ -164,7 +164,7 @@ function ElementRendererInner({ element: el, draggable, handlers, dimmed }: Prop
               strokeWidth={style.strokeWidth} dash={dash} cornerRadius={6} />
           )}
           <Text text={el.data.text || 'Text'} fontSize={style.fontSize}
-            fontFamily={style.fontFamily || 'Inter'} align={style.align ?? 'center'}
+            fontFamily={style.fontFamily || 'Kalam'} align={style.align ?? 'center'}
             verticalAlign={fill ? 'middle' : 'top'}
             fill={textFill} width={boxWidth} height={fill ? boxHeight : undefined}
             padding={TEXT_PADDING} lineHeight={1.25} />
@@ -180,7 +180,7 @@ function ElementRendererInner({ element: el, draggable, handlers, dimmed }: Prop
             cornerRadius={6}
             shadowForStrokeEnabled={false} perfectDrawEnabled={false} shadowColor="black" shadowBlur={12} shadowOpacity={0.18} shadowOffsetY={4} />
           <Text text={el.data.text || 'Double-click to edit'} fontSize={style.fontSize}
-            fontFamily={style.fontFamily || 'Inter'} align={style.align ?? 'center'}
+            fontFamily={style.fontFamily || 'Kalam'} align={style.align ?? 'center'}
             fill="#1e293b" width={el.width - 20} height={el.height - 20}
             x={10} y={10} wrap="word" />
         </Group>

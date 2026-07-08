@@ -19,7 +19,7 @@ export const DEFAULT_STYLE = {
   strokeWidth: 2,
   strokeStyle: 'solid' as const,
   fontSize: 16,
-  fontFamily: 'Inter',
+  fontFamily: 'Kalam',
   align: 'center' as const,
   cornerRadius: 8,
 };

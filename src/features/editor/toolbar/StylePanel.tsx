@@ -132,7 +132,7 @@ export function StylePanel() {
         {FONTABLE.includes(first.type) && (
           <div className="space-y-1">
             <Label className="text-xs text-muted-foreground">Font</Label>
-            <Select value={first.style.fontFamily ?? 'Inter'}
+            <Select value={first.style.fontFamily ?? 'Kalam'}
               onValueChange={(v) => patchStyle({ fontFamily: v })}>
               <SelectTrigger className="h-8"><SelectValue /></SelectTrigger>
               <SelectContent>

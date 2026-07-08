@@ -7,7 +7,8 @@
  * guest canvas is consistent and readable regardless of any stored
  * preference. Personal theme + accent apply only once signed in.
  */
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useState, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { useAuthStore } from '@/store/authStore';
 
 export type Theme = 'light' | 'dark' | 'black' | 'system';
@@ -30,15 +31,21 @@ const DEFAULT_ACCENT: Accent = 'indigo';
 interface ThemeContextValue {
   theme: Theme;
   accent: Accent;
+  /** Resolved light/dark state — `black` and `system`(+OS dark) both count as dark. */
+  isDark: boolean;
   setTheme: (theme: Theme) => void;
   setAccent: (accent: Accent) => void;
+  /** Flips light ⇄ dark from an origin point, animated as an expanding circle. */
+  toggleTheme: (origin?: { x: number; y: number }) => void;
 }
 
 const ThemeContext = createContext<ThemeContextValue>({
   theme: 'system',
   accent: 'indigo',
+  isDark: false,
   setTheme: () => {},
   setAccent: () => {},
+  toggleTheme: () => {},
 });
 
 const THEME_KEY = 'diagramos-theme';
@@ -47,10 +54,41 @@ const ACCENT_KEY = 'diagramos-accent';
 const systemPrefersDark = (): boolean =>
   window.matchMedia('(prefers-color-scheme: dark)').matches;
 
+/** `black` and `system`-while-OS-is-dark both resolve to the dark bucket. */
+const resolveDark = (theme: Theme): boolean =>
+  theme === 'dark' || theme === 'black' || (theme === 'system' && systemPrefersDark());
+
 const applyTheme = (theme: Theme): void => {
-  const dark = theme === 'dark' || theme === 'black' || (theme === 'system' && systemPrefersDark());
-  document.documentElement.classList.toggle('dark', dark);
+  document.documentElement.classList.toggle('dark', resolveDark(theme));
   document.documentElement.classList.toggle('black', theme === 'black');
+};
+
+/**
+ * Runs `apply` inside a View Transition, revealing the new theme through a
+ * circle expanding from `(x, y)`. Falls back to an instant switch when the
+ * API is unsupported or the user prefers reduced motion.
+ */
+const CIRCLE_DURATION_MS = 700;
+const CIRCLE_EASING = 'cubic-bezier(0.4, 0, 0.2, 1)';
+
+const runCircleReveal = (x: number, y: number, apply: () => void): void => {
+  const supportsViewTransition = typeof document.startViewTransition === 'function';
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!supportsViewTransition || reducedMotion) {
+    apply();
+    return;
+  }
+  const transition = document.startViewTransition(() => flushSync(apply));
+  void transition.ready.then(() => {
+    const endRadius = Math.hypot(
+      Math.max(x, window.innerWidth - x),
+      Math.max(y, window.innerHeight - y),
+    );
+    document.documentElement.animate(
+      { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${endRadius}px at ${x}px ${y}px)`] },
+      { duration: CIRCLE_DURATION_MS, easing: CIRCLE_EASING, pseudoElement: '::view-transition-new(root)' },
+    );
+  }).catch(() => {});
 };
 
 const applyAccent = (accent: Accent): void => {
@@ -78,7 +116,10 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     () => (localStorage.getItem(ACCENT_KEY) as Accent | null) ?? DEFAULT_ACCENT,
   );
 
-  useEffect(() => {
+  // Layout effect (not passive) so the `.dark` class flips synchronously
+  // inside `flushSync` — the circle-reveal transition snapshots the DOM
+  // right after that commit, and a deferred passive effect would miss it.
+  useLayoutEffect(() => {
     if (guestLook) {
       applyGuestTheme();
       return;
@@ -108,8 +149,21 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     setAccentState(next);
   };
 
+  const isDark = guestLook || resolveDark(theme);
+
+  // Binary swap driven by the toggle button: dark → light, everything else
+  // (light/black/system) → dark. Animates as a circle expanding from the
+  // click point, or the viewport center when triggered without one (e.g.
+  // keyboard activation).
+  const toggleTheme = (origin?: { x: number; y: number }): void => {
+    const next: Theme = isDark ? 'light' : 'dark';
+    const x = origin?.x ?? window.innerWidth / 2;
+    const y = origin?.y ?? window.innerHeight / 2;
+    runCircleReveal(x, y, () => setTheme(next));
+  };
+
   return (
-    <ThemeContext.Provider value={{ theme, accent, setTheme, setAccent }}>
+    <ThemeContext.Provider value={{ theme, accent, isDark, setTheme, setAccent, toggleTheme }}>
       {children}
     </ThemeContext.Provider>
   );
