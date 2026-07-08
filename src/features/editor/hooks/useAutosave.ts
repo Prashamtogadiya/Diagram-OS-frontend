@@ -37,7 +37,14 @@ export const useAutosave = (
       }
     };
 
+    // Re-arm the debounce only when the scene itself changes. The bare
+    // subscribe fires on *every* store update — collaborator cursor moves
+    // stream in many times a second during a live session, and resetting
+    // the timer on each of those would postpone the save indefinitely.
+    let lastElements = useCanvasStore.getState().elements;
     const unsubscribe = useCanvasStore.subscribe((state) => {
+      if (state.elements === lastElements) return;
+      lastElements = state.elements;
       if (!state.isDirty) return;
       if (timerRef.current) clearTimeout(timerRef.current);
       timerRef.current = setTimeout(() => void persist(), SAVE_DELAY_MS);

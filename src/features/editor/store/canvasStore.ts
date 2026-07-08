@@ -132,7 +132,10 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
 
     const elements = { ...get().elements };
     for (const el of incoming) elements[el.id] = el;
-    set({ elements, isDirty: true });
+    // Remote changes are already persisted by their author's autosave —
+    // marking them dirty here would make every receiving client re-upload
+    // the whole scene (and let a stale client overwrite a newer one).
+    set({ elements, isDirty: opts.remote ? get().isDirty : true });
 
     if (!opts.remote) get().emitter?.upsert(incoming);
   };
@@ -207,7 +210,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
       const allRemoved = [...ids, ...orphanConnectors];
       set({
         elements,
-        isDirty: true,
+        isDirty: opts.remote ? get().isDirty : true,
         selectedIds: get().selectedIds.filter((id) => !allRemoved.includes(id)),
       });
       if (!opts.remote) get().emitter?.remove(allRemoved);

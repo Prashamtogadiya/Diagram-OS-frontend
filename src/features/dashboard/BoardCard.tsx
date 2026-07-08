@@ -74,20 +74,22 @@ export function BoardCard({ board }: { board: Board }) {
     <motion.div layout initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
       className="group relative overflow-hidden rounded-xl border bg-card shadow-sm transition-shadow hover:shadow-lg">
       <Link to={`/board/${board.id}`} className="block">
-        <div className="relative h-28">
-          <BoardThumbnail board={board} />
-          {uploadThumbnail.isPending && (
-            <div className="absolute inset-0 flex items-center justify-center bg-black/40">
-              <Loader2 className="size-5 animate-spin text-white" />
-            </div>
-          )}
+        <div className="p-2 pb-0">
+          <div className="relative h-52 overflow-hidden rounded-lg sm:h-56">
+            <BoardThumbnail board={board} />
+            {uploadThumbnail.isPending && (
+              <div className="absolute inset-0 flex items-center justify-center bg-black/40">
+                <Loader2 className="size-5 animate-spin text-white" />
+              </div>
+            )}
+          </div>
         </div>
         <div className="space-y-1.5 p-4">
           <div className="flex items-center gap-2">
             <h3 className="flex-1 truncate text-sm font-semibold">{board.name}</h3>
             {board.isArchived && <Badge variant="secondary">Archived</Badge>}
           </div>
-          <p className="text-xs text-muted-foreground">
+          <p className="truncate text-xs text-muted-foreground">
             Edited {new Date(board.updatedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
             {board.folder && ` · ${board.folder}`}
           </p>

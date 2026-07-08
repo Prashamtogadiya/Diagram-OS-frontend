@@ -1,15 +1,21 @@
 /**
  * Zoom dock: zoom in/out, reset, zoom-to-fit, grid + snap toggles.
  */
-import { Grid3X3, Magnet, Maximize, Minus, Plus } from 'lucide-react';
+import { useState } from 'react';
+import { Grid3X3, HelpCircle, Keyboard, Magnet, Maximize, Minus, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import { CONTENT_PADDING, MAX_SCALE, MIN_SCALE } from '@/constants/canvas';
 import { useCanvasStore } from '../store/canvasStore';
 import { contentBounds } from '../utils/geometry';
+import { KeyboardShortcutsDialog } from './KeyboardShortcutsDialog';
 
 export function ZoomControls() {
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const viewport = useCanvasStore((s) => s.viewport);
   const gridVisible = useCanvasStore((s) => s.gridVisible);
   const snapToGrid = useCanvasStore((s) => s.snapToGrid);
@@ -85,6 +91,21 @@ export function ZoomControls() {
         </TooltipTrigger>
         <TooltipContent>Snap to grid</TooltipContent>
       </Tooltip>
+
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant="ghost" size="icon-sm" aria-label="Help">
+            <HelpCircle />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" side="top">
+          <DropdownMenuItem onClick={() => setShortcutsOpen(true)}>
+            <Keyboard /> Keyboard shortcuts
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+
+      <KeyboardShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
     </div>
   );
 }

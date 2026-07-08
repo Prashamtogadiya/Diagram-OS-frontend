@@ -9,7 +9,7 @@ export function CreateBoardTile({ onClick }: { onClick: () => void }) {
   return (
     <button
       onClick={onClick}
-      className="group flex h-52 flex-col gap-2 rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="group flex h-80 flex-col gap-2 rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <div className="flex flex-1 items-center justify-center rounded-xl border-2 border-dashed border-muted-foreground/30 transition-colors group-hover:border-primary group-hover:bg-primary/5">
         <Plus className="size-8 text-muted-foreground/50 transition-colors group-hover:text-primary" />

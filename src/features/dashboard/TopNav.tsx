@@ -7,7 +7,7 @@ import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-  Bell, Check, LogOut, Moon, MoonStar, Palette, PenTool, Search, Sun, SunMoon, User, X,
+  Bell, Check, LogOut, Moon, MoonStar, Palette, Search, Sun, SunMoon, User, X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -35,13 +35,6 @@ export function TopNav({ search, onSearch }: { search: string; onSearch: (q: str
 
   return (
     <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b bg-background/80 px-4 backdrop-blur">
-      <div className="flex items-center gap-2 font-bold">
-        <span className="flex size-7 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-          <PenTool className="size-3.5" />
-        </span>
-        <span className="hidden sm:inline">DiagramOS</span>
-      </div>
-
       <div className="relative mx-auto w-full max-w-md">
         <Search className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
         <Input placeholder="Search boards…" value={search} onChange={(e) => onSearch(e.target.value)}

@@ -66,6 +66,24 @@ export function CanvasComments({ boardId, pending, onClearPending }: Props) {
     moved: boolean;
   } | null>(null);
 
+  // Hover-close: leaving the pin (or the thread popover) schedules a close;
+  // re-entering either one before it fires cancels it, so moving the cursor
+  // from the pin onto the popover doesn't flicker it shut.
+  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cancelScheduledClose = (): void => {
+    if (closeTimerRef.current) {
+      clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+  };
+  const scheduleClose = (id: string): void => {
+    cancelScheduledClose();
+    closeTimerRef.current = setTimeout(() => {
+      setOpenId((cur) => (cur === id ? null : cur));
+    }, 200);
+  };
+  useEffect(() => () => cancelScheduledClose(), []);
+
   const { data: comments = [] } = useQuery({
     queryKey: ['comments', boardId],
     queryFn: () => boardsApi.comments(boardId),
@@ -240,8 +258,10 @@ export function CanvasComments({ boardId, pending, onClearPending }: Props) {
             onPointerUp={(e) => onPinPointerUp(e, comment)}
             onMouseEnter={() => {
               if (dragRef.current) return; // don't steal focus mid-drag
+              cancelScheduledClose();
               setOpenId(comment._id);
             }}
+            onMouseLeave={() => scheduleClose(comment._id)}
             style={{ left: screen.x, top: screen.y, borderColor: color, touchAction: 'none' }}
             className={cn(
               'pointer-events-auto absolute flex size-9 -translate-x-1/2 -translate-y-full select-none items-center justify-center',
@@ -275,6 +295,8 @@ export function CanvasComments({ boardId, pending, onClearPending }: Props) {
             replies={repliesFor(openComment._id)}
             screen={toScreen(openComment.x as number, openComment.y as number)}
             isOwn={openComment.author._id === user?.id}
+            onMouseEnter={cancelScheduledClose}
+            onMouseLeave={() => scheduleClose(openComment._id)}
             onReply={(body) => addMutation.mutate({ body, parent: openComment._id })}
             onResolve={() =>
               resolveMutation.mutate({ id: openComment._id, isResolved: !openComment.isResolved })
@@ -319,6 +341,8 @@ function ThreadCard({
   replies,
   screen,
   isOwn,
+  onMouseEnter,
+  onMouseLeave,
   onReply,
   onResolve,
   onDelete,
@@ -330,6 +354,8 @@ function ThreadCard({
   replies: Comment[];
   screen: { x: number; y: number };
   isOwn: boolean;
+  onMouseEnter: () => void;
+  onMouseLeave: () => void;
   onReply: (body: string) => void;
   onResolve: () => void;
   onDelete: () => void;
@@ -347,6 +373,8 @@ function ThreadCard({
   return (
     <motion.div
       data-thread-card
+      onMouseEnter={onMouseEnter}
+      onMouseLeave={onMouseLeave}
       style={{ left: screen.x + 14, top: screen.y - 14, transformOrigin: 'bottom left' }}
       className="pointer-events-auto absolute z-20 flex max-h-[70vh] w-72 -translate-y-full flex-col overflow-hidden rounded-xl border bg-card shadow-2xl"
       initial={{ opacity: 0, scale: 0.92, y: 8 }}
