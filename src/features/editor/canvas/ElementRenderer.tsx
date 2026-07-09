@@ -274,9 +274,88 @@ function ElementRendererInner({ element: el, draggable, handlers, dimmed }: Prop
       );
     }
 
+    // ── Flowchart nodes ──────────────────────────────────────────────
+    // All carry a centered, editable label (el.data.text). Label color
+    // follows the stroke; a hollow shape falls back to a readable slate.
+    case 'flow-process':
+    case 'flow-decision':
+    case 'flow-terminator':
+    case 'flow-io': {
+      const labelFill = stroke === 'transparent' ? '#334155' : stroke;
+      const text = (
+        <Text text={el.data.text || flowPlaceholder(el.type)} fontSize={style.fontSize}
+          fontFamily={style.fontFamily || 'Inter'} fill={labelFill} align="center" verticalAlign="middle"
+          width={el.width} height={el.height} padding={8} wrap="word" ellipsis listening={false} />
+      );
+      if (el.type === 'flow-process') {
+        return (
+          <Group {...common}>
+            <Rect width={el.width} height={el.height} fill={hitFill} stroke={stroke}
+              strokeWidth={style.strokeWidth} dash={dash} cornerRadius={12} />
+            {text}
+          </Group>
+        );
+      }
+      if (el.type === 'flow-terminator') {
+        return (
+          <Group {...common}>
+            <Rect width={el.width} height={el.height} fill={hitFill} stroke={stroke}
+              strokeWidth={style.strokeWidth} dash={dash} cornerRadius={Math.abs(el.height) / 2} />
+            {text}
+          </Group>
+        );
+      }
+      if (el.type === 'flow-decision') {
+        return (
+          <Group {...common}>
+            <Line closed fill={hitFill} stroke={stroke} strokeWidth={style.strokeWidth} dash={dash}
+              points={[el.width / 2, 0, el.width, el.height / 2, el.width / 2, el.height, 0, el.height / 2]} />
+            {text}
+          </Group>
+        );
+      }
+      // flow-io: parallelogram (skew a fraction of the width).
+      const skew = Math.min(Math.abs(el.width) * 0.2, 28);
+      return (
+        <Group {...common}>
+          <Line closed fill={hitFill} stroke={stroke} strokeWidth={style.strokeWidth} dash={dash}
+            points={[skew, 0, el.width, 0, el.width - skew, el.height, 0, el.height]} />
+          {text}
+        </Group>
+      );
+    }
+
+    case 'swimlane': {
+      const lanes = Math.max(1, Math.min(12, el.data.lanes ?? 3));
+      const laneW = el.width / lanes;
+      const HEADER = 34;
+      const radius = style.cornerRadius;
+      return (
+        <Group {...common}>
+          <Rect width={el.width} height={el.height} stroke={stroke} dash={dash}
+            strokeWidth={style.strokeWidth} cornerRadius={radius} fill={fill ?? 'rgba(148,163,184,0.05)'} />
+          {Array.from({ length: lanes - 1 }).map((_, i) => (
+            <Line key={i} points={[laneW * (i + 1), 0, laneW * (i + 1), el.height]}
+              stroke={stroke} strokeWidth={1} dash={[4, 4]} opacity={0.5} listening={false} />
+          ))}
+          <Rect width={el.width} height={HEADER} fill={stroke === 'transparent' ? '#94a3b8' : stroke}
+            cornerRadius={[radius, radius, 0, 0]} opacity={0.9} />
+          <Text text={el.data.label ?? 'Swimlane'} fontSize={13} fontFamily="Inter" fontStyle="bold"
+            fill="white" x={12} y={9} listening={false} />
+        </Group>
+      );
+    }
+
     case 'connector':
       return null; // rendered by ConnectorRenderer (needs endpoint lookup)
   }
 }
+
+/** Placeholder label shown for an empty flowchart node. */
+const flowPlaceholder = (type: CanvasElement['type']): string =>
+  type === 'flow-decision' ? 'Decision?'
+  : type === 'flow-terminator' ? 'Start'
+  : type === 'flow-io' ? 'Input / Output'
+  : 'Process';
 
 export const ElementRenderer = memo(ElementRendererInner);

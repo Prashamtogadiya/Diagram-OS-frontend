@@ -21,6 +21,7 @@ import {
   createConnector,
   createFrame,
   createSticky,
+  createSwimlane,
   createText,
   shapeForTool,
 } from '../utils/elementFactory';
@@ -29,6 +30,7 @@ import { beautifyStroke } from '../utils/strokeBeautify';
 import { convertSelectionToText } from '../utils/handwritingToText';
 import { ElementRenderer, type ElementHandlers } from './ElementRenderer';
 import { ConnectorRenderer } from './ConnectorRenderer';
+import { FlowSimulationLayer } from './FlowSimulationLayer';
 import { FadingInkLayer, type FadingInkHandle } from './FadingInkLayer';
 import { GridLayer } from './GridLayer';
 import { TextEditOverlay } from './TextEditOverlay';
@@ -280,6 +282,8 @@ export function CanvasStage({ readOnly, stageRef, onPlaceComment }: CanvasStageP
         : tool === 'code' ? createCodeBlock(x, y)
         : tool === 'frame'
           ? createFrame(x, y, Object.values(useCanvasStore.getState().elements).filter((el) => el.type === 'frame').length + 1)
+        : tool === 'swimlane'
+          ? createSwimlane(x, y, Object.values(useCanvasStore.getState().elements).filter((el) => el.type === 'swimlane').length + 1)
           : null;
 
       if (placed) {
@@ -546,7 +550,7 @@ export function CanvasStage({ readOnly, stageRef, onPlaceComment }: CanvasStageP
         // fill for closed shapes, stroke for lines and freehand.
         e.cancelBubble = true;
         const { drawPreset } = useCanvasStore.getState();
-        const fillable = ['rect', 'ellipse', 'diamond', 'triangle', 'sticky', 'frame', 'node'].includes(el.type);
+        const fillable = ['rect', 'ellipse', 'diamond', 'triangle', 'sticky', 'frame', 'node', 'flow-process', 'flow-decision', 'flow-terminator', 'flow-io', 'swimlane'].includes(el.type);
         updateElements([{
           id: el.id,
           patch: {
@@ -602,7 +606,7 @@ export function CanvasStage({ readOnly, stageRef, onPlaceComment }: CanvasStageP
   const handleDblClick = useCallback(
     (el: CanvasElement) => {
       if (readOnly || el.locked) return;
-      if (['text', 'sticky', 'code', 'frame', 'node', 'table'].includes(el.type)) {
+      if (['text', 'sticky', 'code', 'frame', 'node', 'table', 'flow-process', 'flow-decision', 'flow-terminator', 'flow-io', 'swimlane'].includes(el.type)) {
         setEditingId(el.id);
       }
     },
@@ -884,6 +888,8 @@ export function CanvasStage({ readOnly, stageRef, onPlaceComment }: CanvasStageP
             ),
           )}
         </Layer>
+
+        <FlowSimulationLayer />
 
         <FadingInkLayer ref={fadeInkRef} />
 

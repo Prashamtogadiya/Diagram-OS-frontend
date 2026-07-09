@@ -11,16 +11,26 @@ const TOOL_KEYS: [string, Tool][] = [
   ['r', 'rect'],
   ['o', 'ellipse'],
   ['d', 'diamond'],
+  ['shift+t', 'triangle'],
   ['l', 'line'],
   ['a', 'arrow'],
   ['p', 'pencil'],
+  ['shift+p', 'highlighter'],
+  ['shift+h', 'fade'],
   ['b', 'brush'],
   ['t', 'text'],
   ['s', 'sticky'],
   ['f', 'frame'],
+  ['shift+c', 'code'],
   ['c', 'connector'],
   ['e', 'eraser'],
   ['m', 'comment'],
+  // Flowchart family on the number row.
+  ['1', 'flow-process'],
+  ['2', 'flow-decision'],
+  ['3', 'flow-terminator'],
+  ['4', 'flow-io'],
+  ['5', 'swimlane'],
 ];
 
 export const useCanvasShortcuts = (enabled: boolean): void => {

@@ -7,7 +7,7 @@ import { Arrow, Group, Rect, Text } from 'react-konva';
 import type Konva from 'konva';
 import type { KonvaEventObject } from 'konva/lib/Node';
 import { CONNECTOR_KINDS } from '@/constants/library';
-import { anchorToward, elementBounds } from '../utils/geometry';
+import { connectorGeometry } from '../utils/geometry';
 import { dashFor } from './ElementRenderer';
 import type { CanvasElement } from '@/types/element';
 
@@ -42,29 +42,13 @@ function ConnectorRendererInner({ connector, from, to, onPointerDown }: Props) {
 
   if (!from || !to) return null;
 
-  const fromBounds = elementBounds(from);
-  const toBounds = elementBounds(to);
-  const fromCenter = { x: fromBounds.x + fromBounds.width / 2, y: fromBounds.y + fromBounds.height / 2 };
-  const toCenter = { x: toBounds.x + toBounds.width / 2, y: toBounds.y + toBounds.height / 2 };
-  const start = anchorToward(from, toCenter);
-  const end = anchorToward(to, fromCenter);
+  // n8n-style routing: a cubic bezier whose control handles extend along
+  // the dominant axis, giving a smooth S-curve instead of a straight line.
+  const { start, c1, c2, end } = connectorGeometry(from, to);
 
   const meta = kindMeta(connector.data.kind);
   // A custom label overrides the protocol name on the pill.
   const label = connector.data.label?.trim() || meta.label;
-
-  // n8n-style routing: a cubic bezier whose control handles extend along
-  // the dominant axis, giving a smooth S-curve instead of a straight line.
-  const dx = end.x - start.x;
-  const dy = end.y - start.y;
-  const reach = Math.min(140, Math.max(40, Math.hypot(dx, dy) * 0.4));
-  const horizontal = Math.abs(dx) >= Math.abs(dy);
-  const c1 = horizontal
-    ? { x: start.x + Math.sign(dx || 1) * reach, y: start.y }
-    : { x: start.x, y: start.y + Math.sign(dy || 1) * reach };
-  const c2 = horizontal
-    ? { x: end.x - Math.sign(dx || 1) * reach, y: end.y }
-    : { x: end.x, y: end.y - Math.sign(dy || 1) * reach };
 
   // Label sits on the true curve midpoint: B(0.5) = (P0 + 3C1 + 3C2 + P3) / 8.
   const midX = (start.x + 3 * c1.x + 3 * c2.x + end.x) / 8;

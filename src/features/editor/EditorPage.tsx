@@ -31,6 +31,7 @@ import { EditorTopBar } from './EditorTopBar';
 import { PresentationMode } from './presentation/PresentationMode';
 import { SidePanel } from './sidebar/SidePanel';
 import { DrawOptionsPanel } from './toolbar/DrawOptionsPanel';
+import { SimulationControl } from './toolbar/SimulationControl';
 import { StylePanel } from './toolbar/StylePanel';
 import { Toolbar } from './toolbar/Toolbar';
 import { ZoomControls } from './toolbar/ZoomControls';
@@ -38,6 +39,7 @@ import { useAutosave } from './hooks/useAutosave';
 import { useCanvasShortcuts } from './hooks/useCanvasShortcuts';
 import { useRealtime } from './hooks/useRealtime';
 import { useCanvasStore } from './store/canvasStore';
+import { useFlowStore } from './store/flowStore';
 import { seedZ } from './utils/elementFactory';
 import { convertSelectionToText } from './utils/handwritingToText';
 import { LOCAL_BOARD_ID, loadGuestName, loadGuestScene, saveGuestName, setPendingMigrate } from './utils/guestBoard';
@@ -108,6 +110,10 @@ export function EditorPage({ guest = false }: { guest?: boolean } = {}) {
   useRealtime(guest ? undefined : boardId);
   useAutosave(boardId, !readOnly, guest);
   useCanvasShortcuts(!presenting && !readOnly);
+
+  // Stop any running flow simulation when leaving the board (the flow store
+  // is a module singleton, so it would otherwise persist across boards).
+  useEffect(() => () => useFlowStore.getState().stop(), []);
 
   const tool = useCanvasStore((s) => s.tool);
   const isDrawTool = tool === 'pencil' || tool === 'highlighter' || tool === 'fade' || tool === 'brush';
@@ -190,7 +196,10 @@ export function EditorPage({ guest = false }: { guest?: boolean } = {}) {
           <EditorTopBar
             board={board}
             stageRef={stageRef}
-            onPresent={() => setPresenting(true)}
+            onPresent={() => {
+              useFlowStore.getState().stop();
+              setPresenting(true);
+            }}
             guest={guest}
             onRequireAuth={requireAuth}
             onRenameGuest={renameGuest}
@@ -207,6 +216,7 @@ export function EditorPage({ guest = false }: { guest?: boolean } = {}) {
           )}
           {!readOnly && <Toolbar />}
           {!readOnly && (isDrawTool ? <DrawOptionsPanel /> : <StylePanel />)}
+          <SimulationControl />
           <ZoomControls />
           <Minimap />
         </>

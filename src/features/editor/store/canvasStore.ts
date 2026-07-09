@@ -31,7 +31,12 @@ export type Tool =
   | 'code'
   | 'connector'
   | 'eraser'
-  | 'comment';
+  | 'comment'
+  | 'flow-process'
+  | 'flow-decision'
+  | 'flow-terminator'
+  | 'flow-io'
+  | 'swimlane';
 
 interface MutateOptions {
   /** Change came from a collaborator — don't re-broadcast or record history. */

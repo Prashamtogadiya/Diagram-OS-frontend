@@ -50,6 +50,16 @@ export const shapeForTool = (tool: Tool, x: number, y: number, preset: DrawPrese
     case 'line':
     case 'arrow':
       return { ...base(tool, x, y), data: { points: [0, 0, 0, 0] } };
+    // Flowchart nodes: drag-to-size shapes carrying an editable label.
+    case 'flow-process':
+    case 'flow-decision':
+    case 'flow-terminator':
+    case 'flow-io':
+      return {
+        ...base(tool, x, y),
+        style: { ...DEFAULT_STYLE, fontFamily: 'Inter', fontSize: 14 },
+        data: { text: '' },
+      };
     case 'pencil':
       return {
         ...base('draw', x, y),
@@ -147,4 +157,14 @@ export const createConnector = (from: string, to: string, kind: ConnectorKind = 
   ...base('connector', 0, 0),
   style: { ...DEFAULT_STYLE, strokeWidth: 2 },
   data: { from, to, kind, animated: false },
+});
+
+/** Swimlane: a titled background container split into vertical lanes. */
+export const createSwimlane = (x: number, y: number, index: number): CanvasElement => ({
+  ...base('swimlane', x, y),
+  width: 900,
+  height: 520,
+  zIndex: -1000 + index, // sits behind content, like frames
+  style: { ...DEFAULT_STYLE, stroke: '#94a3b8', fill: 'transparent', strokeWidth: 1.5, cornerRadius: 10 },
+  data: { label: `Swimlane ${index}`, lanes: 3, text: '' },
 });

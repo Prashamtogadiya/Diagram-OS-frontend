@@ -4,9 +4,10 @@
  * have to guess. Opened from the zoom dock's help menu.
  */
 import {
-  ArrowUpRight, BringToFront, Circle, ClipboardPaste, Copy, CopyPlus, Diamond, Eraser, Frame,
-  Grid3X3, Group, Hand, Lock, MessageCircle, Minus, Move, MousePointer2, PaintBucket, Pencil,
-  Redo2, SendToBack, Spline, Square, StickyNote, Trash2, Type, Undo2, Ungroup, ZoomIn,
+  ArrowUpRight, BringToFront, Circle, ClipboardPaste, Code2, Columns3, Copy, CopyPlus, Diamond,
+  Eraser, Frame, GitBranch, Grid3X3, Group, Hand, Highlighter, Lock, MessageCircle, Minus, Move,
+  MousePointer2, PaintBucket, Pencil, RectangleHorizontal, Redo2, SendToBack, Shapes, Sparkles,
+  Spline, Square, StickyNote, Trash2, Triangle, Type, Undo2, Ungroup, ZoomIn,
   type LucideIcon,
 } from 'lucide-react';
 import {
@@ -27,16 +28,25 @@ const TOOL_SHORTCUTS: ShortcutEntry[] = [
   { icon: Square, label: 'Rectangle', keys: ['R'] },
   { icon: Circle, label: 'Ellipse', keys: ['O'] },
   { icon: Diamond, label: 'Diamond', keys: ['D'] },
+  { icon: Triangle, label: 'Triangle', keys: ['⇧', 'T'] },
   { icon: Minus, label: 'Line', keys: ['L'] },
   { icon: ArrowUpRight, label: 'Arrow', keys: ['A'] },
   { icon: Pencil, label: 'Pencil', keys: ['P'] },
+  { icon: Highlighter, label: 'Highlighter', keys: ['⇧', 'P'] },
+  { icon: Sparkles, label: 'Vanishing highlighter', keys: ['⇧', 'H'] },
   { icon: PaintBucket, label: 'Paint fill', keys: ['B'] },
   { icon: Type, label: 'Text', keys: ['T'] },
   { icon: StickyNote, label: 'Sticky note', keys: ['S'] },
   { icon: Frame, label: 'Frame', keys: ['F'] },
+  { icon: Code2, label: 'Code block', keys: ['⇧', 'C'] },
   { icon: Spline, label: 'Connector', keys: ['C'] },
   { icon: Eraser, label: 'Eraser', keys: ['E'] },
   { icon: MessageCircle, label: 'Comment', keys: ['M'] },
+  { icon: RectangleHorizontal, label: 'Flowchart: Process', keys: ['1'] },
+  { icon: GitBranch, label: 'Flowchart: Decision', keys: ['2'] },
+  { icon: Circle, label: 'Flowchart: Start / End', keys: ['3'] },
+  { icon: Shapes, label: 'Flowchart: Input / Output', keys: ['4'] },
+  { icon: Columns3, label: 'Swimlane', keys: ['5'] },
 ];
 
 const ACTION_SHORTCUTS: ShortcutEntry[] = [

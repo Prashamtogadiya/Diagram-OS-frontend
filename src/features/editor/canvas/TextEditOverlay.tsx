@@ -19,7 +19,11 @@ import { useCanvasStore } from '../store/canvasStore';
 import type { CanvasElement } from '@/types/element';
 
 const fieldFor = (el: CanvasElement): 'text' | 'label' | 'tableName' =>
-  el.type === 'frame' || el.type === 'node' ? 'label' : el.type === 'table' ? 'tableName' : 'text';
+  el.type === 'frame' || el.type === 'node' || el.type === 'swimlane'
+    ? 'label'
+    : el.type === 'table'
+      ? 'tableName'
+      : 'text';
 
 const isSingleLine = (el: CanvasElement): boolean => fieldFor(el) !== 'text';
 
@@ -72,11 +76,16 @@ export function TextEditOverlay() {
   const isSticky = element.type === 'sticky';
   const isText = element.type === 'text';
 
-  const padX = isCode ? 14 : isSticky ? 10 : 0;
-  const padY = isCode ? 42 : isSticky ? 10 : element.type === 'frame' ? -24 : 0;
+  const isSwimlane = element.type === 'swimlane';
+  const padX = isCode ? 14 : isSticky ? 10 : isSwimlane ? 12 : 0;
+  const padY = isCode ? 42 : isSticky ? 10 : element.type === 'frame' ? -24 : isSwimlane ? 8 : 0;
   const left = (element.x + padX) * scale + viewport.x;
   const top = (element.y + padY) * scale + viewport.y;
-  const width = Math.max(120, (element.width || 200) * scale - padX * 2 * scale);
+  // A swimlane's editable field is just its title, so keep the box compact
+  // instead of spanning the whole (very wide) container.
+  const width = isSwimlane
+    ? 260 * scale
+    : Math.max(120, (element.width || 200) * scale - padX * 2 * scale);
   const height = isCode
     ? Math.max(60, (element.height - 54) * scale)
     : isSticky

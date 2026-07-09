@@ -66,8 +66,20 @@ export const exportSvg = (elements: CanvasElement[], name: string): void => {
       case 'node':
       case 'table':
       case 'sticky':
+      case 'flow-process':
+      case 'swimlane':
         parts.push(
           `<rect x="${el.x}" y="${el.y}" width="${el.width}" height="${el.height}" rx="${cornerRadius}" ${common}/>`,
+        );
+        if (el.data.label || el.data.text || el.data.tableName) {
+          parts.push(
+            `<text x="${el.x + 8}" y="${el.y + fontSize + 6}" font-size="${fontSize}" fill="${esc(stroke === 'transparent' ? '#333' : stroke)}">${esc(el.data.label ?? el.data.tableName ?? (el.data.text ?? '').slice(0, 60))}</text>`,
+          );
+        }
+        break;
+      case 'flow-terminator':
+        parts.push(
+          `<rect x="${el.x}" y="${el.y}" width="${el.width}" height="${el.height}" rx="${Math.abs(el.height) / 2}" ${common}/>`,
         );
         if (el.data.label || el.data.text || el.data.tableName) {
           parts.push(
@@ -80,8 +92,15 @@ export const exportSvg = (elements: CanvasElement[], name: string): void => {
           `<ellipse cx="${el.x + el.width / 2}" cy="${el.y + el.height / 2}" rx="${Math.abs(el.width / 2)}" ry="${Math.abs(el.height / 2)}" ${common}/>`,
         );
         break;
-      case 'diamond': {
+      case 'diamond':
+      case 'flow-decision': {
         const p = `${el.x + el.width / 2},${el.y} ${el.x + el.width},${el.y + el.height / 2} ${el.x + el.width / 2},${el.y + el.height} ${el.x},${el.y + el.height / 2}`;
+        parts.push(`<polygon points="${p}" ${common}/>`);
+        break;
+      }
+      case 'flow-io': {
+        const sk = Math.min(Math.abs(el.width) * 0.2, 28);
+        const p = `${el.x + sk},${el.y} ${el.x + el.width},${el.y} ${el.x + el.width - sk},${el.y + el.height} ${el.x},${el.y + el.height}`;
         parts.push(`<polygon points="${p}" ${common}/>`);
         break;
       }

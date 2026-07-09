@@ -9,6 +9,7 @@ import { useMutation } from '@tanstack/react-query';
 import {
   ArrowLeft,
   Check,
+  Database,
   Download,
   FileJson,
   FileText,
@@ -41,6 +42,7 @@ import type { CanvasElement } from '@/types/element';
 import { useCanvasStore } from './store/canvasStore';
 import { exportJson, exportMarkdown, exportPng, exportSvg, generateSql, parseSceneJson } from './utils/exporters';
 import { createImage } from './utils/elementFactory';
+import { ImportSqlDialog } from './ImportSqlDialog';
 
 interface Props {
   board: Board;
@@ -55,6 +57,7 @@ interface Props {
 export function EditorTopBar({ board, stageRef, onPresent, guest = false, onRequireAuth, onRenameGuest }: Props) {
   const [name, setName] = useState(board.name);
   const [shareOpen, setShareOpen] = useState(false);
+  const [sqlOpen, setSqlOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const isDirty = useCanvasStore((s) => s.isDirty);
   const collaborators = useCanvasStore((s) => s.collaborators);
@@ -187,6 +190,9 @@ export function EditorTopBar({ board, stageRef, onPresent, guest = false, onRequ
               <DropdownMenuItem onClick={() => fileInputRef.current?.click()}>
                 <Upload /> JSON / image file
               </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setSqlOpen(true)}>
+                <Database /> SQL schema
+              </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         )}
@@ -217,6 +223,7 @@ export function EditorTopBar({ board, stageRef, onPresent, guest = false, onRequ
         }} />
 
       {!guest && <ShareDialog board={board} open={shareOpen} onOpenChange={setShareOpen} />}
+      {!guest && <ImportSqlDialog open={sqlOpen} onOpenChange={setSqlOpen} />}
     </>
   );
 }

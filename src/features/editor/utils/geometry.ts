@@ -76,3 +76,55 @@ export const anchorToward = (el: CanvasElement, target: { x: number; y: number }
   }
   return { x: cx, y: dy > 0 ? b.y + b.height : b.y };
 };
+
+export interface Point {
+  x: number;
+  y: number;
+}
+
+/** The four control points of a smart connector's cubic bezier. */
+export interface ConnectorGeometry {
+  start: Point;
+  c1: Point;
+  c2: Point;
+  end: Point;
+}
+
+/**
+ * Cubic-bezier routing between two elements' facing borders (n8n-style):
+ * control handles extend along the dominant axis for a smooth S-curve.
+ * Single source of truth shared by the connector renderer, the authoring
+ * preview and the request-flow simulation.
+ */
+export const connectorGeometry = (from: CanvasElement, to: CanvasElement): ConnectorGeometry => {
+  const fromB = elementBounds(from);
+  const toB = elementBounds(to);
+  const fromCenter = { x: fromB.x + fromB.width / 2, y: fromB.y + fromB.height / 2 };
+  const toCenter = { x: toB.x + toB.width / 2, y: toB.y + toB.height / 2 };
+  const start = anchorToward(from, toCenter);
+  const end = anchorToward(to, fromCenter);
+  const dx = end.x - start.x;
+  const dy = end.y - start.y;
+  const reach = Math.min(140, Math.max(40, Math.hypot(dx, dy) * 0.4));
+  const horizontal = Math.abs(dx) >= Math.abs(dy);
+  const c1 = horizontal
+    ? { x: start.x + Math.sign(dx || 1) * reach, y: start.y }
+    : { x: start.x, y: start.y + Math.sign(dy || 1) * reach };
+  const c2 = horizontal
+    ? { x: end.x - Math.sign(dx || 1) * reach, y: end.y }
+    : { x: end.x, y: end.y - Math.sign(dy || 1) * reach };
+  return { start, c1, c2, end };
+};
+
+/** Position on a cubic bezier at parameter t ∈ [0, 1]. */
+export const pointOnCubic = (p0: Point, c1: Point, c2: Point, p3: Point, t: number): Point => {
+  const mt = 1 - t;
+  const a = mt * mt * mt;
+  const b = 3 * mt * mt * t;
+  const c = 3 * mt * t * t;
+  const d = t * t * t;
+  return {
+    x: a * p0.x + b * c1.x + c * c2.x + d * p3.x,
+    y: a * p0.y + b * c1.y + c * c2.y + d * p3.y,
+  };
+};

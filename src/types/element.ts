@@ -18,7 +18,13 @@ export type ElementType =
   | 'code'
   | 'node'
   | 'table'
-  | 'connector';
+  | 'connector'
+  // Flowchart mode — semantic process-diagram shapes.
+  | 'flow-process'
+  | 'flow-decision'
+  | 'flow-terminator'
+  | 'flow-io'
+  | 'swimlane';
 
 /** Visual styling shared by all element types. */
 export interface ElementStyle {
@@ -68,6 +74,8 @@ export interface TableColumn {
  * - table: `tableName`, `columns`
  * - connector: `from`, `to` (element ids), `kind`, `animated`
  * - frame: `notes` (presenter notes)
+ * - flow-* nodes: `text` (label)
+ * - swimlane: `label` (title), `lanes` (column count)
  */
 export interface ElementData {
   points?: number[];
@@ -85,6 +93,8 @@ export interface ElementData {
   kind?: ConnectorKind;
   animated?: boolean;
   notes?: string;
+  /** Swimlane vertical-lane count. */
+  lanes?: number;
 }
 
 export interface CanvasElement {
