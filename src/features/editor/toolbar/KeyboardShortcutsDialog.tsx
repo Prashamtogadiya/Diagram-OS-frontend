@@ -4,15 +4,16 @@
  * have to guess. Opened from the zoom dock's help menu.
  */
 import {
-  ArrowUpRight, Circle, ClipboardPaste, Copy, CopyPlus, Diamond, Eraser, Frame, Grid3X3,
-  Group, Hand, Lock, MessageCircle, Minus, MousePointer2, PaintBucket, Pencil, Redo2,
-  Spline, Square, StickyNote, Trash2, Type, Undo2, Ungroup,
+  ArrowUpRight, BringToFront, Circle, ClipboardPaste, Copy, CopyPlus, Diamond, Eraser, Frame,
+  Grid3X3, Group, Hand, Lock, MessageCircle, Minus, Move, MousePointer2, PaintBucket, Pencil,
+  Redo2, SendToBack, Spline, Square, StickyNote, Trash2, Type, Undo2, Ungroup, ZoomIn,
   type LucideIcon,
 } from 'lucide-react';
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle,
 } from '@/components/ui/dialog';
 import { Kbd } from '@/components/ui/kbd';
+import { modKey } from '@/lib/platform';
 
 interface ShortcutEntry {
   icon: LucideIcon | null;
@@ -39,21 +40,21 @@ const TOOL_SHORTCUTS: ShortcutEntry[] = [
 ];
 
 const ACTION_SHORTCUTS: ShortcutEntry[] = [
-  { icon: Undo2, label: 'Undo', keys: ['⌘', 'Z'] },
-  { icon: Redo2, label: 'Redo', keys: ['⌘', '⇧', 'Z'] },
-  { icon: Copy, label: 'Copy', keys: ['⌘', 'C'] },
-  { icon: ClipboardPaste, label: 'Paste', keys: ['⌘', 'V'] },
-  { icon: CopyPlus, label: 'Duplicate', keys: ['⌘', 'D'] },
-  { icon: MousePointer2, label: 'Select all', keys: ['⌘', 'A'] },
-  { icon: Group, label: 'Group', keys: ['⌘', 'G'] },
-  { icon: Ungroup, label: 'Ungroup', keys: ['⌘', '⇧', 'G'] },
+  { icon: Undo2, label: 'Undo', keys: [modKey, 'Z'] },
+  { icon: Redo2, label: 'Redo', keys: [modKey, '⇧', 'Z'] },
+  { icon: Copy, label: 'Copy', keys: [modKey, 'C'] },
+  { icon: ClipboardPaste, label: 'Paste', keys: [modKey, 'V'] },
+  { icon: CopyPlus, label: 'Duplicate', keys: [modKey, 'D'] },
+  { icon: MousePointer2, label: 'Select all', keys: [modKey, 'A'] },
+  { icon: Group, label: 'Group', keys: [modKey, 'G'] },
+  { icon: Ungroup, label: 'Ungroup', keys: [modKey, '⇧', 'G'] },
   { icon: Trash2, label: 'Delete selection', keys: ['Del'] },
-  { icon: Lock, label: 'Lock selection', keys: ['⌘', '⇧', 'L'] },
-  { icon: Grid3X3, label: 'Toggle grid', keys: ['⌘', "'"] },
-  { icon: null, label: 'Bring forward', keys: [']'] },
-  { icon: null, label: 'Send backward', keys: ['['] },
-  { icon: null, label: 'Reset zoom to 100%', keys: ['⌘', '0'] },
-  { icon: null, label: 'Nudge selection (hold ⇧ for 10px)', keys: ['↑', '↓', '←', '→'] },
+  { icon: Lock, label: 'Lock selection', keys: [modKey, '⇧', 'L'] },
+  { icon: Grid3X3, label: 'Toggle grid', keys: [modKey, "'"] },
+  { icon: BringToFront, label: 'Bring forward', keys: [']'] },
+  { icon: SendToBack, label: 'Send backward', keys: ['['] },
+  { icon: ZoomIn, label: 'Reset zoom to 100%', keys: [modKey, '0'] },
+  { icon: Move, label: 'Nudge selection (hold ⇧ for 10px)', keys: ['↑', '↓', '←', '→'] },
   { icon: MousePointer2, label: 'Deselect / back to Select', keys: ['Esc'] },
 ];
 

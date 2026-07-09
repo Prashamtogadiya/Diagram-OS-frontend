@@ -20,6 +20,7 @@ import {
 } from '@/components/ui/context-menu';
 import { Skeleton } from '@/components/ui/skeleton';
 import { AuthGateDialog } from '@/features/auth/AuthGateDialog';
+import { modKey } from '@/lib/platform';
 import { boardsApi } from '@/services/api/boards.api';
 import { useAuthStore } from '@/store/authStore';
 import type { Board } from '@/types/api';
@@ -153,13 +154,13 @@ export function EditorPage({ guest = false }: { guest?: boolean } = {}) {
         </ContextMenuTrigger>
         <ContextMenuContent>
           <ContextMenuItem onClick={() => store.copySelection()}>
-            <Copy /> Copy <ContextMenuShortcut>⌘C</ContextMenuShortcut>
+            <Copy /> Copy <ContextMenuShortcut>{modKey}C</ContextMenuShortcut>
           </ContextMenuItem>
           <ContextMenuItem onClick={() => store.paste()}>
-            <ClipboardPaste /> Paste <ContextMenuShortcut>⌘V</ContextMenuShortcut>
+            <ClipboardPaste /> Paste <ContextMenuShortcut>{modKey}V</ContextMenuShortcut>
           </ContextMenuItem>
           <ContextMenuItem onClick={() => store.duplicateSelection()}>
-            <CopyPlus /> Duplicate <ContextMenuShortcut>⌘D</ContextMenuShortcut>
+            <CopyPlus /> Duplicate <ContextMenuShortcut>{modKey}D</ContextMenuShortcut>
           </ContextMenuItem>
           {inkSelected && (
             <ContextMenuItem onClick={() => void convertSelectionToText()}>
@@ -168,13 +169,13 @@ export function EditorPage({ guest = false }: { guest?: boolean } = {}) {
           )}
           <ContextMenuSeparator />
           <ContextMenuItem onClick={() => store.groupSelection()}>
-            <Group /> Group <ContextMenuShortcut>⌘G</ContextMenuShortcut>
+            <Group /> Group <ContextMenuShortcut>{modKey}G</ContextMenuShortcut>
           </ContextMenuItem>
           <ContextMenuItem onClick={() => store.ungroupSelection()}>
-            <Ungroup /> Ungroup <ContextMenuShortcut>⇧⌘G</ContextMenuShortcut>
+            <Ungroup /> Ungroup <ContextMenuShortcut>⇧{modKey}G</ContextMenuShortcut>
           </ContextMenuItem>
           <ContextMenuItem onClick={() => store.setLocked(useCanvasStore.getState().selectedIds, true)}>
-            <Lock /> Lock <ContextMenuShortcut>⇧⌘L</ContextMenuShortcut>
+            <Lock /> Lock <ContextMenuShortcut>⇧{modKey}L</ContextMenuShortcut>
           </ContextMenuItem>
           <ContextMenuSeparator />
           <ContextMenuItem className="text-destructive"

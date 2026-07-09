@@ -24,6 +24,7 @@ import { Input } from '@/components/ui/input';
 import { Kbd } from '@/components/ui/kbd';
 import { Label } from '@/components/ui/label';
 import { ACCENTS, useTheme } from '@/components/theme/ThemeProvider';
+import { modKey } from '@/lib/platform';
 import { apiErrorMessage } from '@/services/api/client';
 import { authApi } from '@/services/api/auth.api';
 import { boardsApi } from '@/services/api/boards.api';
@@ -39,7 +40,7 @@ export function TopNav({ search, onSearch }: { search: string; onSearch: (q: str
         <Search className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
         <Input placeholder="Search boards…" value={search} onChange={(e) => onSearch(e.target.value)}
           className="pl-8 pr-14" />
-        <Kbd className="absolute right-2.5 top-1/2 -translate-y-1/2">⌘K</Kbd>
+        <Kbd className="absolute right-2.5 top-1/2 -translate-y-1/2">{modKey}K</Kbd>
       </div>
 
       <NotificationsMenu />

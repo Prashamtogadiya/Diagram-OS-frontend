@@ -13,6 +13,7 @@ import {
   CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandShortcut,
 } from '@/components/ui/command';
 import { useTheme } from '@/components/theme/ThemeProvider';
+import { modKey } from '@/lib/platform';
 import { boardsApi } from '@/services/api/boards.api';
 import { useAuthStore } from '@/store/authStore';
 import { useCanvasStore } from '@/features/editor/store/canvasStore';
@@ -56,7 +57,7 @@ export function CommandPalette() {
       { icon: <Hand />, label: 'Tool: Hand', shortcut: 'H', action: () => store.setTool('hand') },
       { icon: <Square />, label: 'Tool: Rectangle', shortcut: 'R', action: () => store.setTool('rect') },
       { icon: <Type />, label: 'Tool: Text', shortcut: 'T', action: () => store.setTool('text') },
-      { icon: <Grid3X3 />, label: 'Toggle grid', shortcut: "⌘'", action: () => store.toggleGrid() },
+      { icon: <Grid3X3 />, label: 'Toggle grid', shortcut: `${modKey}'`, action: () => store.toggleGrid() },
       { icon: <Magnet />, label: 'Toggle snap to grid', shortcut: '', action: () => store.toggleSnap() },
     ];
   }, [inEditor, open]); // eslint-disable-line react-hooks/exhaustive-deps

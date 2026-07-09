@@ -84,7 +84,7 @@ export function DashboardPage() {
           <span className="flex size-7 items-center justify-center rounded-lg bg-primary text-primary-foreground">
             <PenTool className="size-3.5" />
           </span>
-          <span>DiagramOS</span>
+          <span>Elemenz</span>
         </div>
 
         <div className="flex-1 space-y-5 p-3">
@@ -154,15 +154,15 @@ export function DashboardPage() {
           </div>
 
           {isLoading ? (
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(320px,1fr))] gap-5">
-              {[...Array(6)].map((_, i) => <Skeleton key={i} className="h-80 rounded-xl" />)}
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 md:grid-cols-3">
+              {[...Array(6)].map((_, i) => <Skeleton key={i} className="h-72 rounded-xl" />)}
             </div>
           ) : view === 'archived' && visible.length === 0 ? (
             <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed py-20 text-center">
               <p className="text-sm text-muted-foreground">No archived boards.</p>
             </div>
           ) : (
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(320px,1fr))] gap-5">
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 md:grid-cols-3">
               {view !== 'archived' && <CreateBoardTile onClick={() => setCreateOpen(true)} />}
               {visible.map((board) => <BoardCard key={board.id} board={board} />)}
             </div>

@@ -1,4 +1,4 @@
-# DiagramOS — Frontend
+# Elemenz — Frontend
 
 React 19 + Vite + TypeScript SPA. See the [root README](../README.md) for full setup, architecture, and feature docs.
 

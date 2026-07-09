@@ -126,7 +126,7 @@ export const exportSvg = (elements: CanvasElement[], name: string): void => {
 /** JSON scene file (re-importable). */
 export const exportJson = (elements: CanvasElement[], name: string): void => {
   downloadBlob(
-    JSON.stringify({ app: 'diagramos', version: 1, elements }, null, 2),
+    JSON.stringify({ app: 'elemenz', version: 1, elements }, null, 2),
     'application/json',
     `${name}.json`,
   );
@@ -158,7 +158,7 @@ export const exportMarkdown = (elements: CanvasElement[], name: string): void =>
 /** Parse a scene JSON file; throws on malformed input. */
 export const parseSceneJson = (raw: string): CanvasElement[] => {
   const parsed = JSON.parse(raw) as { elements?: unknown };
-  if (!Array.isArray(parsed.elements)) throw new Error('Not a DiagramOS scene file');
+  if (!Array.isArray(parsed.elements)) throw new Error('Not an Elemenz scene file');
   return parsed.elements as CanvasElement[];
 };
 

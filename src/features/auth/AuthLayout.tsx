@@ -16,7 +16,7 @@ export function AuthLayout({ title, subtitle, children }: { title: string; subti
             <span className="flex size-8 items-center justify-center rounded-lg bg-white/10 backdrop-blur">
               <PenTool className="size-4" />
             </span>
-            DiagramOS
+            Elemenz
           </div>
           <div className="space-y-4">
             <motion.h1
@@ -37,7 +37,7 @@ export function AuthLayout({ title, subtitle, children }: { title: string; subti
               collaboration — in one infinite canvas.
             </motion.p>
           </div>
-          <p className="text-xs text-white/40">© {new Date().getFullYear()} DiagramOS</p>
+          <p className="text-xs text-white/40">© {new Date().getFullYear()} Elemenz</p>
         </div>
       </div>
 

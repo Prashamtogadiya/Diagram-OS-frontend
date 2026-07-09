@@ -28,6 +28,7 @@ import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/kbd';
 import { Separator } from '@/components/ui/separator';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { modKey } from '@/lib/platform';
 import { cn } from '@/lib/utils';
 import { useCanvasStore, type Tool } from '../store/canvasStore';
 
@@ -88,7 +89,7 @@ export function Toolbar() {
               <Undo2 />
             </Button>
           </TooltipTrigger>
-          <TooltipContent side="top">Undo <Kbd className="bg-background/20 text-background">⌘Z</Kbd></TooltipContent>
+          <TooltipContent side="top">Undo <Kbd className="bg-background/20 text-background">{modKey}Z</Kbd></TooltipContent>
         </Tooltip>
         <Tooltip>
           <TooltipTrigger asChild>
@@ -97,7 +98,7 @@ export function Toolbar() {
               <Redo2 />
             </Button>
           </TooltipTrigger>
-          <TooltipContent side="top">Redo <Kbd className="bg-background/20 text-background">⌘⇧Z</Kbd></TooltipContent>
+          <TooltipContent side="top">Redo <Kbd className="bg-background/20 text-background">{modKey}⇧Z</Kbd></TooltipContent>
         </Tooltip>
       </div>
       <Separator orientation="vertical" className="mx-1 h-6" />

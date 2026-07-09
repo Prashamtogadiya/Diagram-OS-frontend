@@ -72,7 +72,7 @@ export function InviteAcceptPage() {
       <AuthLayout title="Invitation not found" subtitle="This link may have expired or already been used.">
         <div className="flex flex-col items-center gap-3 text-center">
           <AlertCircle className="size-8 text-destructive" />
-          <Button asChild variant="outline"><Link to="/">Go to DiagramOS</Link></Button>
+          <Button asChild variant="outline"><Link to="/">Go to Elemenz</Link></Button>
         </div>
       </AuthLayout>
     );
@@ -81,7 +81,7 @@ export function InviteAcceptPage() {
   if (preview.status !== 'pending') {
     return (
       <AuthLayout title="Invitation already used" subtitle={`This invitation was already ${preview.status}.`}>
-        <Button asChild className="w-full"><Link to="/">Go to DiagramOS</Link></Button>
+        <Button asChild className="w-full"><Link to="/">Go to Elemenz</Link></Button>
       </AuthLayout>
     );
   }
@@ -94,7 +94,7 @@ export function InviteAcceptPage() {
           {acceptError ? acceptError : `Joining "${preview.boardName}"…`}
         </p>
         {acceptError && (
-          <Button asChild variant="outline"><Link to="/">Go to DiagramOS</Link></Button>
+          <Button asChild variant="outline"><Link to="/">Go to Elemenz</Link></Button>
         )}
       </div>
     );

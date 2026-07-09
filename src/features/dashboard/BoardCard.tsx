@@ -29,6 +29,7 @@ export function BoardCard({ board }: { board: Board }) {
   const queryClient = useQueryClient();
   const [renameOpen, setRenameOpen] = useState(false);
   const [name, setName] = useState(board.name);
+  const [imageReady, setImageReady] = useState(false);
   const thumbnailInputRef = useRef<HTMLInputElement>(null);
 
   const invalidate = (): void => {
@@ -72,19 +73,25 @@ export function BoardCard({ board }: { board: Board }) {
 
   return (
     <motion.div layout initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
-      className="group relative overflow-hidden rounded-xl border bg-card shadow-sm transition-shadow hover:shadow-lg">
+      className="group relative -m-2 rounded-xl p-2 transition-colors duration-300 ease-out hover:bg-accent">
       <Link to={`/board/${board.id}`} className="block">
-        <div className="p-2 pb-0">
-          <div className="relative h-52 overflow-hidden rounded-lg sm:h-56">
-            <BoardThumbnail board={board} />
-            {uploadThumbnail.isPending && (
-              <div className="absolute inset-0 flex items-center justify-center bg-black/40">
-                <Loader2 className="size-5 animate-spin text-white" />
-              </div>
-            )}
-          </div>
+        <div className="relative aspect-video w-full overflow-hidden rounded-xl">
+          <BoardThumbnail board={board} onReady={() => setImageReady(true)} />
+          {uploadThumbnail.isPending && (
+            <div className="absolute inset-0 flex items-center justify-center bg-black/40">
+              <Loader2 className="size-5 animate-spin text-white" />
+            </div>
+          )}
         </div>
-        <div className="space-y-1.5 p-4">
+        {/* Title/metadata only writes in once the thumbnail above has
+            actually painted, so cards reveal image-first like a video
+            thumbnail loading before its title. */}
+        <motion.div
+          className="space-y-1.5 px-0.5 py-2.5"
+          initial={{ opacity: 0, y: 6 }}
+          animate={imageReady ? { opacity: 1, y: 0 } : {}}
+          transition={{ duration: 0.35, ease: 'easeOut' }}
+        >
           <div className="flex items-center gap-2">
             <h3 className="flex-1 truncate text-sm font-semibold">{board.name}</h3>
             {board.isArchived && <Badge variant="secondary">Archived</Badge>}
@@ -100,7 +107,7 @@ export function BoardCard({ board }: { board: Board }) {
               ))}
             </div>
           )}
-        </div>
+        </motion.div>
       </Link>
 
       <div className="absolute right-2 top-2 flex gap-1 opacity-0 transition-opacity group-hover:opacity-100">
