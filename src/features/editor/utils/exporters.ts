@@ -57,7 +57,15 @@ export const exportSvg = (elements: CanvasElement[], name: string): void => {
 
   const sorted = [...elements].sort((a, b) => a.zIndex - b.zIndex);
   for (const el of sorted) {
-    const { stroke, fill, strokeWidth, fontSize, cornerRadius } = el.style;
+    // Imported/legacy scenes may lack style fields — fall back rather
+    // than crash the whole export on one malformed element.
+    const {
+      stroke = '#333333',
+      fill = 'transparent',
+      strokeWidth = 2,
+      fontSize = 16,
+      cornerRadius = 0,
+    } = el.style ?? {};
     const common = `stroke="${esc(stroke)}" fill="${fill === 'transparent' ? 'none' : esc(fill)}" stroke-width="${strokeWidth}" opacity="${el.opacity}"`;
     switch (el.type) {
       case 'rect':
@@ -174,11 +182,43 @@ export const exportMarkdown = (elements: CanvasElement[], name: string): void =>
   downloadBlob(lines.join('\n'), 'text/markdown', `${name}.md`);
 };
 
-/** Parse a scene JSON file; throws on malformed input. */
+const num = (v: unknown, fallback: number): number =>
+  typeof v === 'number' && Number.isFinite(v) ? v : fallback;
+
+/**
+ * Parse a scene JSON file; throws on malformed input.
+ *
+ * Entries are sanitized, not trusted: imported elements flow into the
+ * store and then into autosave, so a single entry with a missing id or
+ * NaN coordinates would otherwise wedge every future scene sync.
+ */
 export const parseSceneJson = (raw: string): CanvasElement[] => {
   const parsed = JSON.parse(raw) as { elements?: unknown };
   if (!Array.isArray(parsed.elements)) throw new Error('Not an Elemenz scene file');
-  return parsed.elements as CanvasElement[];
+
+  const cleaned: CanvasElement[] = [];
+  for (const entry of parsed.elements as Partial<CanvasElement>[]) {
+    if (!entry || typeof entry !== 'object') continue;
+    if (typeof entry.id !== 'string' || !entry.id) continue;
+    if (typeof entry.type !== 'string' || !entry.type) continue;
+    cleaned.push({
+      id: entry.id,
+      type: entry.type as CanvasElement['type'],
+      x: num(entry.x, 0),
+      y: num(entry.y, 0),
+      width: num(entry.width, 0),
+      height: num(entry.height, 0),
+      rotation: num(entry.rotation, 0),
+      zIndex: num(entry.zIndex, 0),
+      opacity: num(entry.opacity, 1),
+      locked: Boolean(entry.locked),
+      groupId: typeof entry.groupId === 'string' ? entry.groupId : undefined,
+      style: entry.style && typeof entry.style === 'object' ? entry.style : ({} as CanvasElement['style']),
+      data: entry.data && typeof entry.data === 'object' ? entry.data : {},
+    });
+  }
+  if (cleaned.length === 0) throw new Error('Scene file contains no valid elements');
+  return cleaned;
 };
 
 /** Generate SQL DDL from ER table elements. */

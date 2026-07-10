@@ -89,10 +89,14 @@ export const useCanvasShortcuts = (enabled: boolean): void => {
       const d = delta[e.key];
       if (!d) return;
       updateElements(
-        selectedIds.map((id) => {
-          const el = elements[id];
-          return { id, patch: { x: el.x + d[0], y: el.y + d[1] } };
-        }),
+        selectedIds
+          // Selection can go stale for a beat when a collaborator deletes
+          // the element mid-nudge — skip ids that no longer resolve.
+          .filter((id) => elements[id])
+          .map((id) => {
+            const el = elements[id];
+            return { id, patch: { x: el.x + d[0], y: el.y + d[1] } };
+          }),
       );
     },
     options,

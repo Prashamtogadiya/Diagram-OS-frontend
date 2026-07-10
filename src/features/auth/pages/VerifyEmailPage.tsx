@@ -1,7 +1,7 @@
 /**
  * Email verification landing page — consumes the token from the link.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { CheckCircle2, Loader2, XCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -12,14 +12,16 @@ type Status = 'verifying' | 'success' | 'error';
 
 export function VerifyEmailPage() {
   const [params] = useSearchParams();
-  const [status, setStatus] = useState<Status>('verifying');
+  // A missing token can never verify — start in the error state directly.
+  const [status, setStatus] = useState<Status>(() => (params.get('token') ? 'verifying' : 'error'));
+  // The token is single-use: StrictMode's double effect run would verify,
+  // then immediately fail the second call and overwrite success with error.
+  const consumed = useRef(false);
 
   useEffect(() => {
     const token = params.get('token');
-    if (!token) {
-      setStatus('error');
-      return;
-    }
+    if (!token || consumed.current) return;
+    consumed.current = true;
     authApi
       .verifyEmail(token)
       .then(() => setStatus('success'))

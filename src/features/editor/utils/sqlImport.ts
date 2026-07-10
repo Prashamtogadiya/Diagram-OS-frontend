@@ -27,7 +27,7 @@ interface ParsedTable {
   refs: string[];
 }
 
-/** Strip `-- line` and `/* block *​/` comments before parsing. */
+/** Strip line (`--`) and block comments before parsing. */
 const stripComments = (sql: string): string =>
   sql.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/--[^\n]*/g, ' ');
 
