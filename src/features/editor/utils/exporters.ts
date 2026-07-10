@@ -46,6 +46,115 @@ export const exportPng = (stage: Konva.Stage, elements: CanvasElement[], name: s
   download(url, `${name}.png`);
 };
 
+/** Latin1 string → bytes (safe for the binary JPEG-carrying PDF body). */
+const latin1 = (s: string): Uint8Array => {
+  const out = new Uint8Array(s.length);
+  for (let i = 0; i < s.length; i += 1) out[i] = s.charCodeAt(i) & 0xff;
+  return out;
+};
+
+/**
+ * Assemble a single-page PDF that embeds one JPEG frame (DCTDecode).
+ * Hand-rolled so export needs no PDF dependency and no network — the
+ * JPEG is the only payload, so there is nothing to escape or inject.
+ */
+const buildImagePdf = (jpeg: Uint8Array, pxW: number, pxH: number, ptW: number, ptH: number): Blob => {
+  const objs = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${ptW} ${ptH}] /Resources << /XObject << /Im0 5 0 R >> >> /Contents 4 0 R >>`,
+  ];
+  const content = `q ${ptW} 0 0 ${ptH} 0 0 cm /Im0 Do Q`;
+
+  const chunks: Uint8Array[] = [];
+  const offsets: number[] = [];
+  let pos = 0;
+  const push = (part: Uint8Array | string): void => {
+    const bytes = typeof part === 'string' ? latin1(part) : part;
+    chunks.push(bytes);
+    pos += bytes.length;
+  };
+  const startObj = (): void => {
+    offsets.push(pos);
+  };
+
+  push('%PDF-1.4\n%\xFF\xFF\xFF\xFF\n');
+  objs.forEach((body, i) => {
+    startObj();
+    push(`${i + 1} 0 obj\n${body}\nendobj\n`);
+  });
+  // Object 4: content stream.
+  startObj();
+  push(`4 0 obj\n<< /Length ${content.length} >>\nstream\n${content}\nendstream\nendobj\n`);
+  // Object 5: the JPEG image XObject.
+  startObj();
+  push(
+    `5 0 obj\n<< /Type /XObject /Subtype /Image /Width ${pxW} /Height ${pxH} ` +
+      `/ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.length} >>\nstream\n`,
+  );
+  push(jpeg);
+  push('\nendstream\nendobj\n');
+
+  // Cross-reference table.
+  const xrefPos = pos;
+  let xref = `xref\n0 ${offsets.length + 1}\n0000000000 65535 f \n`;
+  for (const off of offsets) xref += `${String(off).padStart(10, '0')} 00000 n \n`;
+  push(xref);
+  push(`trailer\n<< /Size ${offsets.length + 1} /Root 1 0 R >>\nstartxref\n${xrefPos}\n%%EOF`);
+
+  return new Blob([...chunks] as BlobPart[], { type: 'application/pdf' });
+};
+
+/** PDF of the content bounds — a JPEG frame wrapped in a one-page PDF. */
+export const exportPdf = (stage: Konva.Stage, elements: CanvasElement[], name: string): void => {
+  const bounds = contentBounds(elements);
+  const prev = { x: stage.x(), y: stage.y(), scaleX: stage.scaleX(), scaleY: stage.scaleY() };
+
+  // Reset the camera so world coords equal stage coords (same as PNG export).
+  stage.scale({ x: 1, y: 1 });
+  stage.position({ x: 0, y: 0 });
+
+  const region = bounds
+    ? {
+        x: bounds.x - CONTENT_PADDING / 2,
+        y: bounds.y - CONTENT_PADDING / 2,
+        width: bounds.width + CONTENT_PADDING,
+        height: bounds.height + CONTENT_PADDING,
+      }
+    : { x: 0, y: 0, width: stage.width(), height: stage.height() };
+
+  const pixelRatio = 2;
+  // JPEG (not PNG) because DCTDecode embeds directly — no zlib/predictor step.
+  // The stage is transparent and JPEG has no alpha, so composite onto a
+  // white backdrop first (otherwise the page would come out black).
+  const src = stage.toCanvas({ pixelRatio, ...region });
+  const composed = document.createElement('canvas');
+  composed.width = src.width;
+  composed.height = src.height;
+  const ctx = composed.getContext('2d');
+  if (ctx) {
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, composed.width, composed.height);
+    ctx.drawImage(src, 0, 0);
+  }
+  const dataUrl = composed.toDataURL('image/jpeg', 0.92);
+
+  stage.scale({ x: prev.scaleX, y: prev.scaleY });
+  stage.position({ x: prev.x, y: prev.y });
+
+  const jpeg = latin1(atob(dataUrl.slice(dataUrl.indexOf(',') + 1)));
+  const pdf = buildImagePdf(
+    jpeg,
+    Math.round(region.width * pixelRatio),
+    Math.round(region.height * pixelRatio),
+    Math.round(region.width),
+    Math.round(region.height),
+  );
+  const url = URL.createObjectURL(pdf);
+  download(url, `${name}.pdf`);
+  URL.revokeObjectURL(url);
+};
+
 const esc = (s: string): string =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 

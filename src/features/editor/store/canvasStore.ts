@@ -64,6 +64,7 @@ interface CanvasState {
   viewport: Viewport;
   gridVisible: boolean;
   snapToGrid: boolean;
+  rulersVisible: boolean;
   /** Color + weight applied by the pencil/highlighter/paint tools. */
   drawPreset: { stroke: string; strokeWidth: number };
   /** Auto-perfect pencil strokes: snap to shapes, smooth handwriting. */
@@ -112,6 +113,7 @@ interface CanvasState {
   setViewport: (viewport: Viewport) => void;
   toggleGrid: () => void;
   toggleSnap: () => void;
+  toggleRulers: () => void;
   toggleBeautify: () => void;
   setDrawPreset: (patch: Partial<CanvasState['drawPreset']>) => void;
 
@@ -154,6 +156,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
     viewport: { x: 0, y: 0, scale: 1 },
     gridVisible: true,
     snapToGrid: false,
+    rulersVisible: false,
     drawPreset: { stroke: '#6366f1', strokeWidth: 3 },
     autoBeautify: true,
     isDirty: false,
@@ -326,6 +329,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
     setViewport: (viewport) => set({ viewport }),
     toggleGrid: () => set({ gridVisible: !get().gridVisible }),
     toggleSnap: () => set({ snapToGrid: !get().snapToGrid }),
+    toggleRulers: () => set({ rulersVisible: !get().rulersVisible }),
     toggleBeautify: () => set({ autoBeautify: !get().autoBeautify }),
     setDrawPreset: (patch) => set({ drawPreset: { ...get().drawPreset, ...patch } }),
 

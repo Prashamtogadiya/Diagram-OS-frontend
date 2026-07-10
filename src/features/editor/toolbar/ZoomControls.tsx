@@ -2,7 +2,7 @@
  * Zoom dock: zoom in/out, reset, zoom-to-fit, grid + snap toggles.
  */
 import { useState } from 'react';
-import { Grid3X3, HelpCircle, Keyboard, Magnet, Maximize, Minus, Plus } from 'lucide-react';
+import { Grid3X3, HelpCircle, Keyboard, Magnet, Maximize, Minus, Plus, Ruler } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
@@ -19,7 +19,8 @@ export function ZoomControls() {
   const viewport = useCanvasStore((s) => s.viewport);
   const gridVisible = useCanvasStore((s) => s.gridVisible);
   const snapToGrid = useCanvasStore((s) => s.snapToGrid);
-  const { setViewport, toggleGrid, toggleSnap } = useCanvasStore.getState();
+  const rulersVisible = useCanvasStore((s) => s.rulersVisible);
+  const { setViewport, toggleGrid, toggleSnap, toggleRulers } = useCanvasStore.getState();
 
   const zoomBy = (factor: number): void => {
     const scale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, viewport.scale * factor));
@@ -90,6 +91,15 @@ export function ZoomControls() {
           </Button>
         </TooltipTrigger>
         <TooltipContent>Snap to grid</TooltipContent>
+      </Tooltip>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button variant="ghost" size="icon-sm" aria-label="Toggle rulers"
+            className={cn(rulersVisible && 'text-primary')} onClick={toggleRulers}>
+            <Ruler />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>Toggle rulers</TooltipContent>
       </Tooltip>
 
       <DropdownMenu>

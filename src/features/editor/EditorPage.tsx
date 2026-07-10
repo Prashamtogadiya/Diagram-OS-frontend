@@ -27,6 +27,7 @@ import type { Board } from '@/types/api';
 import { CanvasStage } from './canvas/CanvasStage';
 import { CanvasComments } from './canvas/CanvasComments';
 import { Minimap } from './canvas/Minimap';
+import { Rulers } from './canvas/Rulers';
 import { EditorTopBar } from './EditorTopBar';
 import { PresentationMode } from './presentation/PresentationMode';
 import { SidePanel } from './sidebar/SidePanel';
@@ -219,6 +220,7 @@ export function EditorPage({ guest = false }: { guest?: boolean } = {}) {
           <SimulationControl />
           <ZoomControls />
           <Minimap />
+          <Rulers />
         </>
       )}
 

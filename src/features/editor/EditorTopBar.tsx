@@ -13,6 +13,7 @@ import {
   Download,
   FileJson,
   FileText,
+  FileType,
   Image as ImageIcon,
   Loader2,
   LogIn,
@@ -40,9 +41,10 @@ import { boardsApi } from '@/services/api/boards.api';
 import type { Board } from '@/types/api';
 import type { CanvasElement } from '@/types/element';
 import { useCanvasStore } from './store/canvasStore';
-import { exportJson, exportMarkdown, exportPng, exportSvg, generateSql, parseSceneJson } from './utils/exporters';
+import { exportJson, exportMarkdown, exportPdf, exportPng, exportSvg, generateSql, parseSceneJson } from './utils/exporters';
 import { createImage } from './utils/elementFactory';
 import { ImportSqlDialog } from './ImportSqlDialog';
+import { ImportSvgDialog } from './ImportSvgDialog';
 
 interface Props {
   board: Board;
@@ -58,6 +60,7 @@ export function EditorTopBar({ board, stageRef, onPresent, guest = false, onRequ
   const [name, setName] = useState(board.name);
   const [shareOpen, setShareOpen] = useState(false);
   const [sqlOpen, setSqlOpen] = useState(false);
+  const [svgOpen, setSvgOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const isDirty = useCanvasStore((s) => s.isDirty);
   const collaborators = useCanvasStore((s) => s.collaborators);
@@ -176,6 +179,9 @@ export function EditorTopBar({ board, stageRef, onPresent, guest = false, onRequ
               <DropdownMenuItem onClick={() => exportSvg(elements(), board.name)}>
                 <ImageIcon /> SVG vector
               </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => stageRef.current && exportPdf(stageRef.current, elements(), board.name)}>
+                <FileType /> PDF document
+              </DropdownMenuItem>
               <DropdownMenuItem onClick={() => exportJson(elements(), board.name)}>
                 <FileJson /> JSON scene
               </DropdownMenuItem>
@@ -189,6 +195,9 @@ export function EditorTopBar({ board, stageRef, onPresent, guest = false, onRequ
               <DropdownMenuLabel>Import</DropdownMenuLabel>
               <DropdownMenuItem onClick={() => fileInputRef.current?.click()}>
                 <Upload /> JSON / image file
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setSvgOpen(true)}>
+                <ImageIcon /> SVG markup
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => setSqlOpen(true)}>
                 <Database /> SQL schema
@@ -224,6 +233,7 @@ export function EditorTopBar({ board, stageRef, onPresent, guest = false, onRequ
 
       {!guest && <ShareDialog board={board} open={shareOpen} onOpenChange={setShareOpen} />}
       {!guest && <ImportSqlDialog open={sqlOpen} onOpenChange={setSqlOpen} />}
+      {!guest && <ImportSvgDialog open={svgOpen} onOpenChange={setSvgOpen} />}
     </>
   );
 }
